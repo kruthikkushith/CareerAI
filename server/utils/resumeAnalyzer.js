@@ -1,0 +1,80 @@
+
+const skillDatabase = [
+  "JavaScript",
+  "TypeScript",
+  "Java",
+  "Python",
+  "C",
+  "C++",
+  "C#",
+  "HTML",
+  "CSS",
+  "React",
+  "Angular",
+  "Vue",
+  "Node.js",
+  "Express.js",
+  "MongoDB",
+  "MySQL",
+  "PostgreSQL",
+  "SQL",
+  "Firebase",
+  "REST API",
+  "Git",
+  "GitHub",
+  "Docker",
+  "Kubernetes",
+  "AWS",
+  "Azure",
+  "Machine Learning",
+  "Deep Learning",
+  "Artificial Intelligence",
+  "Data Science",
+  "Data Analysis",
+  "Pandas",
+  "NumPy",
+  "TensorFlow",
+  "PyTorch",
+  "Scikit-learn",
+  "OpenCV",
+  "Power BI",
+  "Tableau",
+  "Excel",
+  "Spring Boot",
+  "Hibernate",
+  "Bootstrap",
+  "Tailwind CSS",
+  "Next.js",
+  "Django",
+  "Flask",
+  "PHP",
+  "Linux",
+  "Agile",
+  "Jira"
+];
+
+export function extractSkills(resumeText) {
+  if (!resumeText || typeof resumeText !== "string") {
+    return [];
+  }
+
+  const normalizedText = resumeText.toLowerCase();
+
+  const detectedSkills = skillDatabase.filter((skill) => {
+    const normalizedSkill = skill.toLowerCase();
+
+    const escapedSkill = normalizedSkill.replace(
+      /[.*+?^${}()|[\]\\]/g,
+      "\\$&"
+    );
+
+    const skillPattern = new RegExp(
+      `(^|[^a-z0-9+#.])${escapedSkill}($|[^a-z0-9+#.])`,
+      "i"
+    );
+
+    return skillPattern.test(normalizedText);
+  });
+
+  return detectedSkills;
+}
