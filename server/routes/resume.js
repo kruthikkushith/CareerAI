@@ -3,8 +3,10 @@ import express from "express";
 import multer from "multer";
 import pdfParse from "pdf-parse/lib/pdf-parse.js";
 import { protect, authorize } from "../middleware/authMiddleware.js";
-import { extractSkills } from "../utils/resumeAnalyzer.js";
-
+import {
+  extractSkills,
+  compareSkills
+} from "../utils/resumeAnalyzer.js";
 const router = express.Router();
 
 // Store uploaded PDF temporarily in memory
@@ -56,6 +58,14 @@ router.post(
 
       // Identify technical skills from extracted text
       const detectedSkills = extractSkills(extractedText);
+      // Get candidate skills saved in MongoDB profile
+const profileSkills = req.user.profile?.skills || [];
+
+// Compare resume skills with profile skills
+const skillAnalysis = compareSkills(
+  detectedSkills,
+  profileSkills
+);
 
       return res.status(200).json({
         success: true,
@@ -65,6 +75,7 @@ router.post(
           pageCount: pdfData.numpages,
           extractedText,
           detectedSkills,
+          skillAnalysis,
         },
       });
     } catch (error) {

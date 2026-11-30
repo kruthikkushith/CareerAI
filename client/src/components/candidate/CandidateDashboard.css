@@ -657,3 +657,49 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* Resume vs Profile Skill Analysis */
+.skill-analysis-section {
+  margin-top: 25px;
+  padding: 22px;
+  background: #f8f7ff;
+  border: 1px solid #e3defe;
+  border-radius: 12px;
+}
+
+.skill-analysis-section h4 {
+  color: #29234d;
+  font-size: 19px;
+  margin-bottom: 15px;
+}
+
+.skill-analysis-section > p {
+  color: #55516b;
+  font-size: 14px;
+  margin-bottom: 18px;
+}
+
+.skill-analysis-group {
+  margin-top: 20px;
+}
+
+.skill-analysis-group h5 {
+  color: #39325f;
+  font-size: 15px;
+  margin-bottom: 10px;
+}
+
+.skill-analysis-group p {
+  color: #68647a;
+  font-size: 13px;
+}
+
+.skill-analysis-note {
+  margin-top: 22px;
+  padding: 12px;
+  background: #ffffff;
+  border-left: 4px solid #7565dc;
+  border-radius: 6px;
+  color: #625d78;
+  font-size: 12px;
+  line-height: 1.6;
+}

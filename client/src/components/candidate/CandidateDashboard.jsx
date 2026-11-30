@@ -29,6 +29,7 @@ const [resumeError, setResumeError] = useState("");
 const [resumeMessage, setResumeMessage] = useState("");
 const [extractedResumeText, setExtractedResumeText] = useState("");
 const [detectedSkills, setDetectedSkills] = useState([]);
+const [skillAnalysis, setSkillAnalysis] = useState(null);
   const handleLogout = () => {
     localStorage.removeItem("careerai_token");
     localStorage.removeItem("careerai_user");
@@ -232,6 +233,7 @@ const [detectedSkills, setDetectedSkills] = useState([]);
       setResumeMessage(data.message);
       setExtractedResumeText(data.resume.extractedText);
       setDetectedSkills(data.resume.detectedSkills || []);
+      setSkillAnalysis(data.resume.skillAnalysis || null);
     } catch (err) {
       setResumeError(err.message || "Unable to upload resume.");
     } finally {
@@ -499,6 +501,54 @@ const [detectedSkills, setDetectedSkills] = useState([]);
         </span>
       ))}
     </div>
+  </div>
+)}
+{skillAnalysis && (
+  <div className="skill-analysis-section">
+    <h4>Resume vs Profile Skill Analysis</h4>
+
+    <p>
+      Skills matched between your resume and profile:
+      <strong> {skillAnalysis.matchCount}</strong>
+    </p>
+
+    <div className="skill-analysis-group">
+      <h5>In Your Resume but Not in Your Profile</h5>
+
+      {skillAnalysis.missingFromProfile.length > 0 ? (
+        <div className="resume-skills-list">
+          {skillAnalysis.missingFromProfile.map((skill, index) => (
+            <span className="resume-skill-tag" key={index}>
+              {skill}
+            </span>
+          ))}
+        </div>
+      ) : (
+        <p>All detected resume skills are already in your profile.</p>
+      )}
+    </div>
+
+    <div className="skill-analysis-group">
+      <h5>In Your Profile but Not Detected in Your Resume</h5>
+
+      {skillAnalysis.missingFromResume.length > 0 ? (
+        <div className="resume-skills-list">
+          {skillAnalysis.missingFromResume.map((skill, index) => (
+            <span className="resume-skill-tag" key={index}>
+              {skill}
+            </span>
+          ))}
+        </div>
+      ) : (
+        <p>All your profile skills were detected in your resume.</p>
+      )}
+    </div>
+
+    <p className="skill-analysis-note">
+      Note: A skill not detected in your resume may simply be missing from
+      the document or not recognized by CareerAI. It does not mean you
+      lack that skill.
+    </p>
   </div>
 )}
 

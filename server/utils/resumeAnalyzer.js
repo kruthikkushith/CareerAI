@@ -78,3 +78,27 @@ export function extractSkills(resumeText) {
 
   return detectedSkills;
 }
+
+// Compare resume skills with candidate profile skills
+export function compareSkills(resumeSkills, profileSkills) {
+  const normalize = (skill) => skill.trim().toLowerCase();
+
+  const resumeSet = new Set(resumeSkills.map(normalize));
+  const profileSet = new Set(profileSkills.map(normalize));
+
+  const missingFromProfile = [...resumeSet].filter(
+    (skill) => !profileSet.has(skill)
+  );
+
+  const missingFromResume = [...profileSet].filter(
+    (skill) => !resumeSet.has(skill)
+  );
+
+  return {
+    resumeSkills,
+    profileSkills,
+    missingFromProfile,
+    missingFromResume,
+    matchCount: [...resumeSet].filter((skill) => profileSet.has(skill)).length
+  };
+}
