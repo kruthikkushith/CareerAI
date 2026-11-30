@@ -3,6 +3,7 @@ import express from "express";
 import multer from "multer";
 import pdfParse from "pdf-parse/lib/pdf-parse.js";
 import { protect, authorize } from "../middleware/authMiddleware.js";
+import { extractSkills } from "../utils/resumeAnalyzer.js";
 
 const router = express.Router();
 
@@ -12,11 +13,11 @@ const storage = multer.memoryStorage();
 const upload = multer({
   storage,
   limits: {
-    fileSize: 5 * 1024 * 1024, // 5 MB maximum
+    fileSize: 5 * 1024 * 1024,
   },
 });
 
-// POST: Upload and extract text from a resume PDF
+// Upload resume, extract PDF text and identify skills
 router.post(
   "/upload",
   protect,
@@ -43,7 +44,6 @@ router.post(
 
       // Extract text from PDF
       const pdfData = await pdfParse(req.file.buffer);
-
       const extractedText = pdfData.text.trim();
 
       if (!extractedText) {
@@ -54,13 +54,17 @@ router.post(
         });
       }
 
+      // Identify technical skills from extracted text
+      const detectedSkills = extractSkills(extractedText);
+
       return res.status(200).json({
         success: true,
-        message: "Resume uploaded and text extracted successfully.",
+        message: "Resume uploaded and analyzed successfully.",
         resume: {
           fileName: req.file.originalname,
           pageCount: pdfData.numpages,
           extractedText,
+          detectedSkills,
         },
       });
     } catch (error) {

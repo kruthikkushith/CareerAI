@@ -28,7 +28,7 @@ const [uploadingResume, setUploadingResume] = useState(false);
 const [resumeError, setResumeError] = useState("");
 const [resumeMessage, setResumeMessage] = useState("");
 const [extractedResumeText, setExtractedResumeText] = useState("");
-
+const [detectedSkills, setDetectedSkills] = useState([]);
   const handleLogout = () => {
     localStorage.removeItem("careerai_token");
     localStorage.removeItem("careerai_user");
@@ -231,6 +231,7 @@ const [extractedResumeText, setExtractedResumeText] = useState("");
 
       setResumeMessage(data.message);
       setExtractedResumeText(data.resume.extractedText);
+      setDetectedSkills(data.resume.detectedSkills || []);
     } catch (err) {
       setResumeError(err.message || "Unable to upload resume.");
     } finally {
@@ -485,12 +486,29 @@ const [extractedResumeText, setExtractedResumeText] = useState("");
     )}
   </div>
 
-  {extractedResumeText && (
-    <div className="resume-extracted-result">
-      <h4>Extracted Resume Text</h4>
-      <pre>{extractedResumeText}</pre>
+  
+{detectedSkills.length > 0 && (
+  <div className="resume-detected-skills">
+    <h4>Skills Detected in Your Resume</h4>
+    <p>CareerAI identified these skills from your resume:</p>
+
+    <div className="resume-skills-list">
+      {detectedSkills.map((skill, index) => (
+        <span className="resume-skill-tag" key={index}>
+          {skill}
+        </span>
+      ))}
     </div>
-  )}
+  </div>
+)}
+
+{extractedResumeText && (
+  <details className="resume-extracted-result">
+    <summary>View Extracted Resume Text</summary>
+    <pre>{extractedResumeText}</pre>
+  </details>
+)}
+
 </article>
 
         </section>

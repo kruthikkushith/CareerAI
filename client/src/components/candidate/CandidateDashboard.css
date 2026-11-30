@@ -584,3 +584,76 @@
     width: 100%;
   }
 }
+
+/* =================================
+   RESUME DETECTED SKILLS
+================================= */
+
+.resume-detected-skills {
+  margin-top: 24px;
+  padding: 22px;
+  border: 1px solid #e8e5ff;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.resume-detected-skills h4 {
+  margin: 0 0 8px;
+  color: #30334a;
+  font-size: 16px;
+}
+
+.resume-detected-skills p {
+  margin: 0 0 18px;
+  color: #85879a;
+  font-size: 12px;
+}
+
+.resume-skills-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.resume-skill-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 9px 14px;
+  border: 1px solid #e3dfff;
+  border-radius: 25px;
+  background: #f2efff;
+  color: #5d50d6;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Collapsible extracted text */
+.resume-extracted-result {
+  margin-top: 20px;
+  border: 1px solid #e5e5ef;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.resume-extracted-result summary {
+  padding: 14px 16px;
+  color: #55566c;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.resume-extracted-result pre {
+  max-height: 350px;
+  overflow: auto;
+  margin: 0;
+  padding: 18px;
+  border-top: 1px solid #e5e5ef;
+  background: #f8f8fc;
+  color: #30334a;
+  font-family: Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
