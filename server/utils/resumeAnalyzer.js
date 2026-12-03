@@ -102,3 +102,38 @@ export function compareSkills(resumeSkills, profileSkills) {
     matchCount: [...resumeSet].filter((skill) => profileSet.has(skill)).length
   };
 }
+
+// Match a job against the candidate's skills
+export function matchJobToCandidate(job, candidateSkills = []) {
+  const jobText = `${job.title || ""} ${job.description || ""}`;
+
+  const requiredSkills = extractSkills(jobText);
+
+  const normalizedCandidateSkills = new Set(
+    candidateSkills.map((skill) => skill.trim().toLowerCase())
+  );
+
+  const matchedSkills = requiredSkills.filter((skill) =>
+    normalizedCandidateSkills.has(skill.toLowerCase())
+  );
+
+  const missingSkills = requiredSkills.filter(
+    (skill) => !normalizedCandidateSkills.has(skill.toLowerCase())
+  );
+
+  const matchPercentage =
+    requiredSkills.length > 0
+      ? Math.round((matchedSkills.length / requiredSkills.length) * 100)
+      : null;
+
+  return {
+    matchPercentage,
+    matchedSkills,
+    missingSkills,
+    totalRequiredSkills: requiredSkills.length,
+    message:
+      matchPercentage === null
+        ? "Not enough job skill information to calculate a match."
+        : `${matchedSkills.length} of ${requiredSkills.length} detected job skills match your skills.`
+  };
+}

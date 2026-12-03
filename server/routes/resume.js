@@ -58,6 +58,9 @@ router.post(
 
       // Identify technical skills from extracted text
       const detectedSkills = extractSkills(extractedText);
+      // Save detected resume skills in the candidate's MongoDB profile
+      req.user.profile.resumeSkills = detectedSkills;
+      await req.user.save();
       // Get candidate skills saved in MongoDB profile
 const profileSkills = req.user.profile?.skills || [];
 

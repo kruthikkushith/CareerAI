@@ -54,6 +54,11 @@ const userSchema = new mongoose.Schema(
         default: [],
       },
 
+      resumeSkills: {
+        type: [String],
+        default: [],
+      },
+
       education: {
         type: String,
         trim: true,

@@ -21,14 +21,14 @@ function Home() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [testMode, setTestMode] = useState(false);
+
 
   const navigate = useNavigate();
 
   useEffect(() => {
     async function fetchJobs() {
       try {
-        const response = await fetch(`${API_URL}/jobs/test`);
+        const response = await fetch(`${API_URL}/jobs`);
 
         if (!response.ok) {
           throw new Error("Unable to connect to the job service.");
@@ -37,7 +37,7 @@ function Home() {
         const data = await response.json();
 
         setJobs(data.jobs || []);
-        setTestMode(data.testMode === true);
+        
 
         if (data.errors?.length) {
           setError(
@@ -131,12 +131,7 @@ function Home() {
             </span>
           </div>
 
-          {testMode && (
-            <div className="demo-warning">
-              Demo mode: These are sample listings used to test API
-              connections. They are not verified real vacancies.
-            </div>
-          )}
+          
 
           {loading && <p className="message">Loading jobs...</p>}
 
