@@ -77,14 +77,29 @@ router.get(
           matchedSkills: analysis?.matchedSkills || [],
           missingSkills: analysis?.missingSkills || [],
           totalRequiredSkills: analysis?.totalRequiredSkills || 0,
-          matchMessage: analysis?.matchMessage ||
+          matchMessage:
+            analysis?.matchMessage ||
             "Not enough information to calculate a reliable match.",
           matchFactors: analysis?.matchFactors || [],
         };
       });
 
-      // Sort highest matches first
+      // India-first sorting:
+      // 1. India-based jobs
+      // 2. Remote jobs explicitly eligible for India
+      // 3. Worldwide remote jobs
+      // 4. Remote jobs with unspecified country eligibility
+      // 5. Location-restricted international jobs
+      //
+      // Within each location group, higher skill/profile matches rank first.
       recommendations.sort((a, b) => {
+        const locationDifference =
+          (b.locationPriority ?? 1) - (a.locationPriority ?? 1);
+
+        if (locationDifference !== 0) {
+          return locationDifference;
+        }
+
         if (a.matchPercentage === null) return 1;
         if (b.matchPercentage === null) return -1;
 
@@ -93,7 +108,7 @@ router.get(
 
       return res.status(200).json({
         success: true,
-        message: "Personalized job recommendations generated successfully.",
+        message: "India-first personalized job recommendations generated successfully.",
         totalJobs: recommendations.length,
         candidateSkills: uniqueSkills,
         careerInterests: candidateProfile.careerInterests,

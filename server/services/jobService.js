@@ -1,6 +1,148 @@
 
 import jobSources from "../config/jobSources.js";
 
+// Classify job location and applicant eligibility
+function classifyJobLocation(location = "", description = "") {
+  const locationText = String(location).toLowerCase();
+  const descriptionText = String(description).toLowerCase();
+
+  const remote =
+    /\bremote\b|\bwork from home\b|\bwork remotely\b|\bdistributed\b/i.test(
+      locationText
+    ) ||
+    /\bremote\b|\bwork from home\b|\bwork remotely\b/i.test(
+      descriptionText
+    );
+
+  const indiaLocations = [
+    "india", "bengaluru", "bangalore", "mumbai", "pune",
+    "hyderabad", "chennai", "delhi", "new delhi", "noida",
+    "gurugram", "gurgaon", "kolkata", "kochi", "cochin",
+    "thiruvananthapuram", "ahmedabad", "jaipur", "indore",
+    "bhopal", "lucknow", "chandigarh", "mysuru", "mysore",
+    "mangalore", "mangaluru", "davanagere", "hubli", "hubballi",
+    "karnataka", "maharashtra", "telangana", "tamil nadu",
+    "kerala", "andhra pradesh", "uttar pradesh", "west bengal",
+    "gujarat", "rajasthan", "madhya pradesh", "haryana",
+  ];
+
+  const indiaLocationSegments = locationText
+    .split(/[;|]/)
+    .map((segment) => segment.trim())
+    .filter((segment) =>
+      indiaLocations.some((place) => segment.includes(place))
+    );
+
+  const indiaMentionedInLocation = indiaLocationSegments.length > 0;
+
+  const indiaBasedLocation = indiaLocationSegments.some(
+    (segment) => !/\bremote\b/i.test(segment)
+  );
+
+  const indiaEligibilityMentioned =
+    /\b(india-based|based in india|located in india|within india|anywhere in india|india only|applicants in india|candidates in india|employees in india|work from india|must be in india|residing in india|reside in india|eligible to work in india|authorized to work in india)\b/i.test(
+      descriptionText
+    );
+
+  const worldwideEligibility =
+    /\b(worldwide|work from anywhere|anywhere in the world|globally|global remote|any country|all countries|location independent)\b/i.test(
+      descriptionText
+    ) ||
+    /\b(worldwide|work from anywhere|anywhere in the world|global remote|any country)\b/i.test(
+      locationText
+    );
+
+  const internationalCountries = [
+    "canada", "united states", "usa", "u.s.a.",
+    "united kingdom", "uk", "poland", "germany",
+    "france", "ireland", "australia", "new zealand",
+    "singapore", "japan", "netherlands", "spain",
+    "italy", "sweden", "switzerland", "portugal",
+    "brazil", "mexico", "israel", "romania",
+    "czech republic", "south africa",
+  ];
+
+  const internationalLocationMentioned = internationalCountries.some(
+    (country) => {
+      const escaped = country.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return new RegExp(`\\b${escaped}\\b`, "i").test(locationText);
+    }
+  );
+
+  // India-based office locations take highest priority.
+  if (indiaBasedLocation) {
+    return {
+      locationCategory: "india",
+      locationEligibility: "India-based job",
+      locationPriority: 4,
+    };
+  }
+
+  // Explicit India remote locations or India eligibility.
+  if (indiaMentionedInLocation || (remote && indiaEligibilityMentioned)) {
+    return {
+      locationCategory: "remote_india",
+      locationEligibility: "Remote - India eligible",
+      locationPriority: 3,
+    };
+  }
+
+  // Explicit country restrictions take precedence over generic
+  // worldwide wording in the job description.
+  if (remote && internationalLocationMentioned) {
+    return {
+      locationCategory: "international_restricted",
+      locationEligibility:
+        "Remote - specified countries; India eligibility not confirmed",
+      locationPriority: 0,
+    };
+  }
+
+  // Worldwide remote jobs without a specific country restriction.
+  if (remote && worldwideEligibility) {
+    return {
+      locationCategory: "remote_worldwide",
+      locationEligibility: "Worldwide remote - verify eligibility",
+      locationPriority: 2,
+    };
+  }
+
+  if (remote) {
+    return {
+      locationCategory: "unknown",
+      locationEligibility: "Remote - country eligibility not specified",
+      locationPriority: 1,
+    };
+  }
+
+  if (locationText && locationText !== "not specified") {
+    return {
+      locationCategory: "international_restricted",
+      locationEligibility: "Location-specific - check applicant eligibility",
+      locationPriority: 0,
+    };
+  }
+
+  return {
+    locationCategory: "unknown",
+    locationEligibility: "Location eligibility not specified",
+    locationPriority: 1,
+  };
+}
+
+// Add location eligibility information to each job
+function addLocationEligibility(job) {
+  const locationInfo = classifyJobLocation(
+    job.location,
+    job.description
+  );
+
+  return {
+    ...job,
+    ...locationInfo,
+  };
+}
+
 // Fetch jobs from one Greenhouse employer board
 async function fetchGreenhouseJobs(source) {
   const url = `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(
@@ -15,17 +157,19 @@ async function fetchGreenhouseJobs(source) {
 
   const data = await response.json();
 
-  return (data.jobs || []).map((job) => ({
-    id: `greenhouse-${source.boardToken}-${job.id}`,
-    source: "Greenhouse",
-    company: source.company,
-    title: job.title || "Untitled position",
-    location: job.location?.name || "Not specified",
-    description: job.content || "",
-    jobUrl: job.absolute_url || "",
-    applicationUrl: job.absolute_url || "",
-    updatedAt: job.updated_at || null,
-  }));
+  return (data.jobs || []).map((job) =>
+    addLocationEligibility({
+      id: `greenhouse-${source.boardToken}-${job.id}`,
+      source: "Greenhouse",
+      company: source.company,
+      title: job.title || "Untitled position",
+      location: job.location?.name || "Not specified",
+      description: job.content || "",
+      jobUrl: job.absolute_url || "",
+      applicationUrl: job.absolute_url || "",
+      updatedAt: job.updated_at || null,
+    })
+  );
 }
 
 // Fetch jobs from one Lever employer site
@@ -42,19 +186,21 @@ async function fetchLeverJobs(source) {
 
   const data = await response.json();
 
-  return (data || []).map((job) => ({
-    id: `lever-${source.site}-${job.id}`,
-    source: "Lever",
-    company: source.company,
-    title: job.text || "Untitled position",
-    location: job.categories?.location || "Not specified",
-    description: job.descriptionPlain || "",
-    jobUrl: job.hostedUrl || "",
-    applicationUrl: job.applyUrl || job.hostedUrl || "",
-    updatedAt: job.createdAt
-      ? new Date(job.createdAt).toISOString()
-      : null,
-  }));
+  return (data || []).map((job) =>
+    addLocationEligibility({
+      id: `lever-${source.site}-${job.id}`,
+      source: "Lever",
+      company: source.company,
+      title: job.text || "Untitled position",
+      location: job.categories?.location || "Not specified",
+      description: job.descriptionPlain || "",
+      jobUrl: job.hostedUrl || "",
+      applicationUrl: job.applyUrl || job.hostedUrl || "",
+      updatedAt: job.createdAt
+        ? new Date(job.createdAt).toISOString()
+        : null,
+    })
+  );
 }
 
 // Fetch jobs from every configured employer

@@ -11,6 +11,18 @@ const skillDatabase = [
   "Django", "Flask", "PHP", "Linux", "Agile", "Jira"
 ];
 
+const genericSkills = [
+  "Git",
+  "GitHub",
+  "Excel",
+  "Agile",
+  "Jira"
+];
+
+const technicalSkills = skillDatabase.filter(
+  (skill) => !genericSkills.includes(skill)
+);
+
 export function extractSkills(resumeText) {
   if (!resumeText || typeof resumeText !== "string") {
     return [];
@@ -39,19 +51,15 @@ export function compareSkills(resumeSkills = [], profileSkills = []) {
   const resumeSet = new Set(resumeSkills.map(normalize));
   const profileSet = new Set(profileSkills.map(normalize));
 
-  const missingFromProfile = [...resumeSet].filter(
-    (skill) => !profileSet.has(skill)
-  );
-
-  const missingFromResume = [...profileSet].filter(
-    (skill) => !resumeSet.has(skill)
-  );
-
   return {
     resumeSkills,
     profileSkills,
-    missingFromProfile,
-    missingFromResume,
+    missingFromProfile: [...resumeSet].filter(
+      (skill) => !profileSet.has(skill)
+    ),
+    missingFromResume: [...profileSet].filter(
+      (skill) => !resumeSet.has(skill)
+    ),
     matchCount: [...resumeSet].filter(
       (skill) => profileSet.has(skill)
     ).length
@@ -70,17 +78,27 @@ function cleanText(value = "") {
 }
 
 function getExperienceYears(value = "") {
-  const text = String(value).toLowerCase();
+  const text = String(value).toLowerCase().trim();
 
-  if (/\bfresher\b|\bno experience\b|\bno work experience\b/.test(text)) {
+  if (
+    /\bintern\b|\binternship\b|\bfresher\b|\bno experience\b|\bno work experience\b|\brecent graduate\b/.test(text)
+  ) {
     return 0;
   }
 
-  const years = text.match(/(\d+(?:\.\d+)?)\s*\+?\s*years?/);
-  if (years) return Number(years[1]);
+  const years = text.match(
+    /(\d+(?:\.\d+)?)\s*\+?\s*(?:years?|yrs?)/
+  );
+
+  if (years) {
+    return Number(years[1]);
+  }
 
   const months = text.match(/(\d+)\s*\+?\s*months?/);
-  if (months) return Number(months[1]) / 12;
+
+  if (months) {
+    return Number(months[1]) / 12;
+  }
 
   return null;
 }
@@ -100,24 +118,100 @@ function getRequiredExperience(text) {
   return null;
 }
 
-function getSeniority(title = "") {
-  const text = title.toLowerCase();
+function getSeniority(title = "", description = "") {
+  const titleText = title.toLowerCase();
 
-  if (/\b(intern|internship)\b/.test(text)) return "intern";
-  if (/\b(principal|director|head of|vice president|vp)\b/.test(text)) return "senior";
-  if (/\b(lead|staff|manager|senior|sr\.?)\b/.test(text)) return "senior";
-  if (/\b(mid[- ]level|mid level)\b/.test(text)) return "mid";
-  if (/\b(junior|jr\.?|entry[- ]level|graduate|trainee|associate)\b/.test(text)) return "entry";
+  if (/\b(intern|internship)\b/.test(titleText)) {
+    return "intern";
+  }
 
-  return null;
+  if (
+    /\b(principal|director|head of|vice president|vp|staff)\b/.test(titleText)
+  ) {
+    return "senior";
+  }
+
+  if (/\b(lead|manager|senior|sr\.?)\b/.test(titleText)) {
+    return "senior";
+  }
+
+  if (/\b(mid[- ]level|intermediate)\b/.test(titleText)) {
+    return "mid";
+  }
+
+  if (
+    /\b(junior|jr\.?|entry[- ]level|graduate|trainee|associate)\b/.test(titleText)
+  ) {
+    return "entry";
+  }
+
+  const requiredYears = getRequiredExperience(description);
+
+  if (requiredYears !== null) {
+    if (requiredYears >= 5) return "senior";
+    if (requiredYears >= 2) return "mid";
+    return "entry";
+  }
+
+  return "unknown";
 }
 
-function getCandidateSeniority(years) {
-  if (years === null) return null;
+function getCandidateSeniority(years, experience = "") {
+  const text = String(experience).toLowerCase();
+
+  if (/\bintern\b|\binternship\b/.test(text)) {
+    return "intern";
+  }
+
+  if (
+    /\bfresher\b|\bno experience\b|\bno work experience\b/.test(text)
+  ) {
+    return "entry";
+  }
+
+  if (years === null) return "unknown";
   if (years === 0) return "entry";
   if (years < 2) return "entry";
   if (years < 5) return "mid";
+
   return "senior";
+}
+
+function isNonTechnicalJob(title = "") {
+  const text = title.toLowerCase();
+
+  const unrelatedPatterns = [
+    /\b(account executive|sales executive|sales representative)\b/,
+    /\b(business development|business development representative)\b/,
+    /\b(customer success|customer support|customer service)\b/,
+    /\b(recruiter|recruitment|talent acquisition)\b/,
+    /\b(marketing|public relations|communications)\b/,
+    /\b(accountant|accounting|finance|financial analyst)\b/,
+    /\b(legal counsel|lawyer|attorney)\b/,
+    /\b(human resources|hr specialist)\b/
+  ];
+
+  return unrelatedPatterns.some((pattern) => pattern.test(text));
+}
+
+function isTechnicalJob(title = "") {
+  const text = title.toLowerCase();
+
+  const technicalPatterns = [
+    /\b(engineer|engineering)\b/,
+    /\b(developer|development)\b/,
+    /\b(programmer|programming)\b/,
+    /\b(software|technology|technical)\b/,
+    /\b(data scientist|data analyst|data engineer)\b/,
+    /\b(machine learning|artificial intelligence|ai engineer)\b/,
+    /\b(devops|cybersecurity|cloud engineer)\b/,
+    /\b(frontend|front-end|backend|back-end|full stack|fullstack)\b/,
+    /\b(qa engineer|quality assurance|test engineer)\b/,
+    /\b(ui designer|ux designer|ui\/ux|product designer)\b/,
+    /\b(intern|internship|trainee)\b/
+  ];
+
+  return technicalPatterns.some((pattern) => pattern.test(text));
 }
 
 function getInterestMatch(title, interests = []) {
@@ -139,8 +233,17 @@ function getInterestMatch(title, interests = []) {
     "devops engineer": ["devops"],
     "cloud engineer": ["cloud engineer"],
     "cybersecurity engineer": ["cybersecurity", "security engineer"],
-    "mobile app developer": ["mobile developer", "android developer", "ios developer"],
-    "ui/ux designer": ["ui designer", "ux designer", "product designer"]
+    "mobile app developer": [
+      "mobile developer",
+      "android developer",
+      "ios developer"
+    ],
+    "ui/ux designer": [
+      "ui designer",
+      "ux designer",
+      "ui/ux",
+      "product designer"
+    ]
   };
 
   for (const interest of interests) {
@@ -156,7 +259,9 @@ function getInterestMatch(title, interests = []) {
 }
 
 function getSkillMatch(jobText, candidateSkills) {
-  const detectedSkills = extractSkills(jobText);
+  const detectedSkills = extractSkills(jobText).filter((skill) =>
+    technicalSkills.includes(skill)
+  );
 
   if (!detectedSkills.length) return null;
 
@@ -172,41 +277,72 @@ function getSkillMatch(jobText, candidateSkills) {
     (skill) => !candidateSet.has(skill.toLowerCase())
   );
 
+  // A description mentioning only one or two skills provides
+  // limited evidence for calculating a reliable skill match.
+  // Three or more detected skills provide full evidence coverage.
+  const evidenceCoverage = Math.min(
+    detectedSkills.length / 3,
+    1
+  );
+
+  const rawSkillScore =
+    (matchedSkills.length / detectedSkills.length) * 100;
+
+  const adjustedSkillScore = Math.round(
+    rawSkillScore * evidenceCoverage
+  );
+
   return {
-    score: Math.round((matchedSkills.length / detectedSkills.length) * 100),
+    score: adjustedSkillScore,
     matchedSkills,
     missingSkills,
     totalRequiredSkills: detectedSkills.length
   };
 }
 
-// Overall job recommendation matching
 export function matchJobToCandidate(job, candidateProfile = {}) {
   if (!job || typeof job !== "object") {
     return null;
   }
 
   const candidateSkills = [
-    ...(candidateProfile.skills || []),
-    ...(candidateProfile.resumeSkills || [])
+    ...(Array.isArray(candidateProfile.skills)
+      ? candidateProfile.skills
+      : []),
+    ...(Array.isArray(candidateProfile.resumeSkills)
+      ? candidateProfile.resumeSkills
+      : [])
   ]
     .filter((skill) => typeof skill === "string")
     .map((skill) => skill.trim())
     .filter(Boolean);
 
-  const uniqueSkills = [...new Set(
-    candidateSkills.map((skill) => skill.toLowerCase())
-  )];
+  const uniqueSkills = [
+    ...new Set(candidateSkills.map((skill) => skill.toLowerCase()))
+  ];
 
   const jobTitle = cleanText(job.title || "");
   const jobDescription = cleanText(job.description || "");
   const jobText = `${jobTitle} ${jobDescription}`;
 
-  const skillResult = getSkillMatch(jobText, uniqueSkills);
-
   const interests = Array.isArray(candidateProfile.careerInterests)
     ? candidateProfile.careerInterests
     : [];
+
+  // Reject clearly unrelated non-technical jobs.
+  if (isNonTechnicalJob(jobTitle) || !isTechnicalJob(jobTitle)) {
+    return {
+      matchPercentage: null,
+      matchedSkills: [],
+      missingSkills: [],
+      totalRequiredSkills: 0,
+      matchMessage:
+        "This job does not appear to match the technical career categories supported by your profile.",
+      matchFactors: []
+    };
+  }
+
+  const skillResult = getSkillMatch(jobText, uniqueSkills);
 
   const interestScore = getInterestMatch(jobTitle, interests);
 
@@ -222,91 +358,113 @@ export function matchJobToCandidate(job, candidateProfile = {}) {
     experienceScore = candidateYears >= requiredYears ? 100 : 0;
   }
 
-  const jobSeniority = getSeniority(jobTitle);
-  const candidateSeniority = getCandidateSeniority(candidateYears);
+  const jobSeniority = getSeniority(jobTitle, jobDescription);
+
+  const candidateSeniority = getCandidateSeniority(
+    candidateYears,
+    candidateProfile.experience || ""
+  );
 
   let seniorityScore = null;
 
-  if (jobSeniority && candidateSeniority) {
-    if (jobSeniority === candidateSeniority) {
-      seniorityScore = 100;
-    } else if (
-      jobSeniority === "mid" &&
-      candidateSeniority === "entry"
-    ) {
-      seniorityScore = 50;
-    } else {
-      seniorityScore = 0;
-    }
+  if (
+    jobSeniority !== "unknown" &&
+    candidateSeniority !== "unknown"
+  ) {
+    const seniorityScores = {
+      intern: {
+        intern: 100,
+        entry: 90,
+        mid: 45,
+        senior: 0
+      },
+      entry: {
+        intern: 90,
+        entry: 100,
+        mid: 60,
+        senior: 10
+      },
+      mid: {
+        intern: 40,
+        entry: 60,
+        mid: 100,
+        senior: 60
+      },
+      senior: {
+        intern: 20,
+        entry: 40,
+        mid: 70,
+        senior: 100
+      }
+    };
+
+    seniorityScore =
+      seniorityScores[candidateSeniority]?.[jobSeniority] ?? null;
   }
 
-  // Only use factors for which we have enough information.
-  const factors = [];
+  // Without technical skills in the job description, a reliable
+  // technical match cannot be calculated.
+  if (!skillResult) {
+    return {
+      matchPercentage: null,
+      matchedSkills: [],
+      missingSkills: [],
+      totalRequiredSkills: 0,
+      matchMessage:
+        "Not enough technical skill information in this job description to calculate a reliable match.",
+      matchFactors: []
+    };
+  }
 
-  if (skillResult) {
-    factors.push({
+  // Fixed weights always add up to 100.
+  // When information is missing, use a neutral score of 50
+  // rather than removing that factor and inflating the result.
+  const factors = [
+    {
       name: "Skills",
       score: skillResult.score,
       weight: 50
-    });
-  }
-
-  if (interestScore !== null) {
-    factors.push({
-      name: "Career interest",
-      score: interestScore,
-      weight: 25
-    });
-  }
-
-  if (experienceScore !== null) {
-    factors.push({
-      name: "Experience",
-      score: experienceScore,
-      weight: 15
-    });
-  }
-
-  if (seniorityScore !== null) {
-    factors.push({
-      name: "Seniority",
-      score: seniorityScore,
+    },
+    {
+      name:
+        interestScore === null
+          ? "Career interest (not set)"
+          : "Career interest",
+      score: interestScore ?? 50,
+      weight: 20
+    },
+    {
+      name:
+        experienceScore === null
+          ? "Experience (not specified)"
+          : "Experience",
+      score: experienceScore ?? 50,
       weight: 10
-    });
-  }
-
-  if (!skillResult) {
-  return {
-    matchPercentage: null,
-    matchedSkills: [],
-    missingSkills: [],
-    totalRequiredSkills: 0,
-    matchMessage:
-      "Not enough technical skill information in this job description to calculate a reliable match.",
-    matchFactors: interestScore !== null
-      ? [{ name: "Career interest", score: interestScore }]
-      : []
-  };
-}
-
-  const totalWeight = factors.reduce(
-    (total, factor) => total + factor.weight,
-    0
-  );
+    },
+    {
+      name:
+        seniorityScore === null
+          ? "Seniority (not specified)"
+          : "Seniority",
+      score: seniorityScore ?? 50,
+      weight: 20
+    }
+  ];
 
   const matchPercentage = Math.round(
     factors.reduce(
       (total, factor) => total + factor.score * factor.weight,
       0
-    ) / totalWeight
+    ) / 100
   );
 
   return {
     matchPercentage,
-    matchedSkills: skillResult?.matchedSkills || [],
-    missingSkills: skillResult?.missingSkills || [],
-    totalRequiredSkills: skillResult?.totalRequiredSkills || 0,
-    matchMessage: "Estimated match based on available profile and job information.",
+    matchedSkills: skillResult.matchedSkills,
+    missingSkills: skillResult.missingSkills,
+    totalRequiredSkills: skillResult.totalRequiredSkills,
+    matchMessage:
+      "Estimated match based on technical skill matches, skill evidence, career interests, experience and seniority. Missing information is treated as neutral.",
     matchFactors: factors.map(({ name, score }) => ({
       name,
       score
