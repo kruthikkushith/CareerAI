@@ -37,7 +37,6 @@ router.get(
     try {
       const profile = req.user.profile || {};
 
-      // Combine manually entered and resume-detected skills
       const candidateSkills = [
         ...(profile.skills || []),
         ...(profile.resumeSkills || []),
@@ -46,7 +45,6 @@ router.get(
         .map((skill) => skill.trim())
         .filter(Boolean);
 
-      // Remove duplicate skills
       const uniqueSkills = [
         ...new Map(
           candidateSkills.map((skill) => [
@@ -56,7 +54,6 @@ router.get(
         ).values(),
       ];
 
-      // Prepare candidate information
       const candidateProfile = {
         skills: uniqueSkills,
         resumeSkills: [],
@@ -64,10 +61,8 @@ router.get(
         careerInterests: profile.careerInterests || [],
       };
 
-      // Fetch available jobs
       const result = await getAllJobs();
 
-      // Generate job recommendations
       const recommendations = result.jobs
         .map((job) => {
           const analysis = matchJobToCandidate(job, candidateProfile);
@@ -78,24 +73,23 @@ router.get(
             matchedSkills: analysis?.matchedSkills || [],
             missingSkills: analysis?.missingSkills || [],
             totalRequiredSkills: analysis?.totalRequiredSkills || 0,
+            jobSeniority: analysis?.jobSeniority || "unknown",
+            candidateSeniority:
+              analysis?.candidateSeniority || "unknown",
+            requiredYears: analysis?.requiredYears ?? null,
+            fresherFriendly: analysis?.fresherFriendly ?? false,
             matchMessage:
               analysis?.matchMessage ||
               "Not enough information to calculate a reliable match.",
             matchFactors: analysis?.matchFactors || [],
           };
         })
-        // Hide jobs that the matching engine cannot classify and score.
-        // Senior technical jobs remain visible with their reduced scores.
+        // Hide jobs that cannot be scored by the technical matching engine.
         .filter((job) => job.matchPercentage !== null);
 
-      // India-first sorting:
-      // 1. India-based jobs
-      // 2. Remote jobs explicitly eligible for India
-      // 3. Worldwide remote jobs
-      // 4. Remote jobs with unspecified country eligibility
-      // 5. Location-restricted international jobs
-      //
-      // Within each location group, higher match scores rank first.
+      // India-first location sorting.
+      // Within each location group, prioritize fresher-friendly jobs.
+      // Then rank by overall match percentage.
       recommendations.sort((a, b) => {
         const locationDifference =
           (b.locationPriority ?? 1) - (a.locationPriority ?? 1);
@@ -104,12 +98,17 @@ router.get(
           return locationDifference;
         }
 
+        if (a.fresherFriendly !== b.fresherFriendly) {
+          return Number(b.fresherFriendly) - Number(a.fresherFriendly);
+        }
+
         return b.matchPercentage - a.matchPercentage;
       });
 
       return res.status(200).json({
         success: true,
-        message: "India-first personalized technical job recommendations generated successfully.",
+        message:
+          "India-first personalized technical job recommendations generated successfully.",
         totalJobs: recommendations.length,
         candidateSkills: uniqueSkills,
         careerInterests: candidateProfile.careerInterests,
@@ -128,3 +127,4 @@ router.get(
 );
 
 export default router;
+git status

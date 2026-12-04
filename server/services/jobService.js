@@ -69,7 +69,6 @@ function classifyJobLocation(location = "", description = "") {
     }
   );
 
-  // India-based office locations take highest priority.
   if (indiaBasedLocation) {
     return {
       locationCategory: "india",
@@ -78,7 +77,6 @@ function classifyJobLocation(location = "", description = "") {
     };
   }
 
-  // Explicit India remote locations or India eligibility.
   if (indiaMentionedInLocation || (remote && indiaEligibilityMentioned)) {
     return {
       locationCategory: "remote_india",
@@ -87,8 +85,6 @@ function classifyJobLocation(location = "", description = "") {
     };
   }
 
-  // Explicit country restrictions take precedence over generic
-  // worldwide wording in the job description.
   if (remote && internationalLocationMentioned) {
     return {
       locationCategory: "international_restricted",
@@ -98,7 +94,6 @@ function classifyJobLocation(location = "", description = "") {
     };
   }
 
-  // Worldwide remote jobs without a specific country restriction.
   if (remote && worldwideEligibility) {
     return {
       locationCategory: "remote_worldwide",
@@ -203,6 +198,49 @@ async function fetchLeverJobs(source) {
   );
 }
 
+// Fetch jobs from one Ashby employer board
+async function fetchAshbyJobs(source) {
+  const url = `https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(
+    source.boardToken
+  )}`;
+
+  const response = await fetch(url);
+
+  if (!response.ok) {
+    throw new Error(`Ashby returned HTTP ${response.status}`);
+  }
+
+  const data = await response.json();
+
+  return (data.jobs || [])
+    .filter((job) => job.isListed !== false)
+    .map((job) => {
+      const locations = [
+        job.location,
+        ...(job.secondaryLocations || []).map((item) => item.location),
+      ].filter(Boolean);
+
+      const location = locations.length
+        ? [...new Set(locations)].join("; ")
+        : "Not specified";
+
+      return addLocationEligibility({
+        id: `ashby-${source.boardToken}-${job.id}`,
+        source: "Ashby",
+        company: source.company,
+        title: job.title || "Untitled position",
+        location,
+        description: job.descriptionPlain || "",
+        jobUrl: job.jobUrl || "",
+        applicationUrl: job.applyUrl || job.jobUrl || "",
+        updatedAt: job.publishedAt || null,
+        employmentType: job.employmentType || "",
+        workplaceType: job.workplaceType || "",
+        isRemote: Boolean(job.isRemote),
+      });
+    });
+}
+
 // Fetch jobs from every configured employer
 export async function getAllJobs() {
   const jobs = [];
@@ -219,6 +257,10 @@ export async function getAllJobs() {
 
     if (source.platform === "Lever" && source.site) {
       return fetchLeverJobs(source);
+    }
+
+    if (source.platform === "Ashby" && source.boardToken) {
+      return fetchAshbyJobs(source);
     }
 
     throw new Error(

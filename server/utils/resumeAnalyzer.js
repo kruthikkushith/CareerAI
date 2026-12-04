@@ -19,6 +19,62 @@ const technicalSkills = skillDatabase.filter(
   (skill) => !genericSkills.includes(skill)
 );
 
+// Alternative names for commonly requested technical skills.
+const skillAliases = {
+  "JavaScript": ["java script"],
+  "TypeScript": ["type script"],
+  "React": ["react.js", "reactjs"],
+  "Node.js": ["node", "node js", "nodejs"],
+  "Express.js": ["express", "express js", "expressjs"],
+  "MongoDB": ["mongo db"],
+  "MySQL": ["my sql"],
+  "PostgreSQL": ["postgres", "postgres sql"],
+  "Spring Boot": ["springboot"],
+  "Next.js": ["nextjs", "next js"],
+  "REST API": ["restful api", "rest apis"],
+  "Machine Learning": ["machine-learning", "ml"],
+  "Artificial Intelligence": ["artificial intelligence", "ai"],
+  "Scikit-learn": ["sklearn", "scikit learn"],
+  "Power BI": ["powerbi"],
+  "Tailwind CSS": ["tailwind"]
+};
+
+function normalizeSkill(skill = "") {
+  const normalized = String(skill).toLowerCase().trim();
+
+  for (const [canonical, aliases] of Object.entries(skillAliases)) {
+    if (
+      normalized === canonical.toLowerCase() ||
+      aliases.includes(normalized)
+    ) {
+      return canonical;
+    }
+  }
+
+  return normalized;
+}
+
+function matchesSkill(text, skill) {
+  const terms = [
+    skill,
+    ...(skillAliases[skill] || [])
+  ];
+
+  return terms.some((term) => {
+    const escapedTerm = term.toLowerCase().replace(
+      /[.*+?^${}()|[\]\\]/g,
+      "\\$&"
+    );
+
+    const pattern = new RegExp(
+      `(^|[^a-z0-9+#.])${escapedTerm}($|[^a-z0-9+#.])`,
+      "i"
+    );
+
+    return pattern.test(text);
+  });
+}
+
 export function extractSkills(resumeText) {
   if (!resumeText || typeof resumeText !== "string") {
     return [];
@@ -26,23 +82,13 @@ export function extractSkills(resumeText) {
 
   const normalizedText = resumeText.toLowerCase();
 
-  return skillDatabase.filter((skill) => {
-    const escapedSkill = skill.toLowerCase().replace(
-      /[.*+?^${}()|[\]\\]/g,
-      "\\$&"
-    );
-
-    const pattern = new RegExp(
-      `(^|[^a-z0-9+#.])${escapedSkill}($|[^a-z0-9+#.])`,
-      "i"
-    );
-
-    return pattern.test(normalizedText);
-  });
+  return skillDatabase.filter((skill) =>
+    matchesSkill(normalizedText, skill)
+  );
 }
 
 export function compareSkills(resumeSkills = [], profileSkills = []) {
-  const normalize = (skill) => skill.trim().toLowerCase();
+  const normalize = (skill) => normalizeSkill(skill);
 
   const resumeSet = new Set(resumeSkills.map(normalize));
   const profileSet = new Set(profileSkills.map(normalize));
@@ -77,7 +123,7 @@ function getExperienceYears(value = "") {
   const text = String(value).toLowerCase().trim();
 
   if (
-    /\bintern\b|\binternship\b|\bfresher\b|\bno experience\b|\bno work experience\b|\brecent graduate\b/.test(text)
+    /\bintern\b|\binternship\b|\bfresher\b|\bno experience\b|\bno work experience\b|\bno prior experience\b|\bwithout experience\b|\brecent graduate\b|\bfresh graduate\b|\bnew graduate\b/.test(text)
   ) {
     return 0;
   }
@@ -100,6 +146,25 @@ function getExperienceYears(value = "") {
 }
 
 function getRequiredExperience(text = "") {
+  const normalized = String(text).toLowerCase();
+
+  // Ranges: 0-2 years, 1–3 years, 1 to 3 years.
+  // The lower number represents the minimum experience.
+  const rangeMatch = normalized.match(
+    /\b(\d+(?:\.\d+)?)\s*(?:-|–|—|to)\s*(\d+(?:\.\d+)?)\s*\+?\s*(?:years?|yrs?)\b/
+  );
+
+  if (rangeMatch) {
+    return Number(rangeMatch[1]);
+  }
+
+  // Maximum-only requirements generally allow freshers.
+  if (
+    /\b(up to|at most|maximum|max\.?|less than|under)\s*\d+(?:\.\d+)?\s*(?:years?|yrs?)\b/.test(normalized)
+  ) {
+    return 0;
+  }
+
   const patterns = [
     /(?:minimum|min\.?|at least|more than|over)\s*(\d+(?:\.\d+)?)\s*\+?\s*years?/i,
     /(\d+(?:\.\d+)?)\s*\+?\s*years?\s+of\s+(?:relevant\s+)?experience/i,
@@ -107,8 +172,11 @@ function getRequiredExperience(text = "") {
   ];
 
   for (const pattern of patterns) {
-    const match = text.match(pattern);
-    if (match) return Number(match[1]);
+    const match = normalized.match(pattern);
+
+    if (match) {
+      return Number(match[1]);
+    }
   }
 
   return null;
@@ -160,7 +228,7 @@ function getCandidateSeniority(years, experience = "") {
   }
 
   if (
-    /\bfresher\b|\bno experience\b|\bno work experience\b/.test(text)
+    /\bfresher\b|\bno experience\b|\bno work experience\b|\bno prior experience\b/.test(text)
   ) {
     return "entry";
   }
@@ -207,6 +275,31 @@ function isTechnicalJob(title = "") {
   ];
 
   return technicalPatterns.some((pattern) => pattern.test(text));
+}
+
+function isFresherFriendly(title = "", requiredYears = null) {
+  const text = title.toLowerCase();
+
+  const fresherTitlePatterns = [
+    /\bintern(ship)?\b/,
+    /\bgraduate\b/,
+    /\btrainee\b/,
+    /\bjunior\b/,
+    /\bjr\.?\b/,
+    /\bentry[- ]level\b/
+  ];
+
+  if (fresherTitlePatterns.some((pattern) => pattern.test(text))) {
+    return true;
+  }
+
+  // A stated minimum of 0 or 1 years is suitable
+  // for many early-career applicants.
+  if (requiredYears !== null && requiredYears <= 1) {
+    return true;
+  }
+
+  return false;
 }
 
 function getInterestMatch(title, interests = []) {
@@ -261,15 +354,15 @@ function getSkillMatch(jobText, candidateSkills) {
   if (!detectedSkills.length) return null;
 
   const candidateSet = new Set(
-    candidateSkills.map((skill) => skill.toLowerCase().trim())
+    candidateSkills.map((skill) => normalizeSkill(skill))
   );
 
   const matchedSkills = detectedSkills.filter((skill) =>
-    candidateSet.has(skill.toLowerCase())
+    candidateSet.has(normalizeSkill(skill))
   );
 
   const missingSkills = detectedSkills.filter(
-    (skill) => !candidateSet.has(skill.toLowerCase())
+    (skill) => !candidateSet.has(normalizeSkill(skill))
   );
 
   const evidenceCoverage = Math.min(
@@ -310,7 +403,7 @@ export function matchJobToCandidate(job, candidateProfile = {}) {
     .filter(Boolean);
 
   const uniqueSkills = [
-    ...new Set(candidateSkills.map((skill) => skill.toLowerCase()))
+    ...new Set(candidateSkills.map(normalizeSkill))
   ];
 
   const jobTitle = cleanText(job.title || "");
@@ -393,6 +486,11 @@ export function matchJobToCandidate(job, candidateProfile = {}) {
       seniorityScores[candidateSeniority]?.[jobSeniority] ?? null;
   }
 
+  const fresherFriendly = isFresherFriendly(
+    jobTitle,
+    requiredYears
+  );
+
   // Do not calculate a match without technical skill evidence.
   if (!skillResult) {
     return {
@@ -400,13 +498,16 @@ export function matchJobToCandidate(job, candidateProfile = {}) {
       matchedSkills: [],
       missingSkills: [],
       totalRequiredSkills: 0,
+      jobSeniority,
+      candidateSeniority,
+      requiredYears,
+      fresherFriendly,
       matchMessage:
         "Not enough technical skill information in this job description to calculate a reliable match.",
       matchFactors: []
     };
   }
 
-  // All factors use fixed weights totaling 100.
   const factors = [
     {
       name: "Skills",
@@ -447,7 +548,7 @@ export function matchJobToCandidate(job, candidateProfile = {}) {
   );
 
   // Keep senior technical jobs visible, but cap their scores
-  // for interns and freshers so skill overlap cannot inflate suitability.
+  // for interns and freshers.
   if (
     candidateSeniority === "intern" ||
     candidateSeniority === "entry"
@@ -459,7 +560,7 @@ export function matchJobToCandidate(job, candidateProfile = {}) {
     }
   }
 
-  // Explicit experience requirements must also affect suitability.
+  // Explicit experience requirements affect suitability.
   if (
     candidateYears !== null &&
     requiredYears !== null &&
@@ -481,6 +582,10 @@ export function matchJobToCandidate(job, candidateProfile = {}) {
     matchedSkills: skillResult.matchedSkills,
     missingSkills: skillResult.missingSkills,
     totalRequiredSkills: skillResult.totalRequiredSkills,
+    jobSeniority,
+    candidateSeniority,
+    requiredYears,
+    fresherFriendly,
     matchMessage:
       "Estimated match based on technical skills, career interests, experience and seniority. Senior and experience-ineligible roles receive lower scores for early-career candidates.",
     matchFactors: factors.map(({ name, score }) => ({
