@@ -6,7 +6,7 @@ import { matchJobToCandidate } from "../utils/resumeAnalyzer.js";
 
 const router = express.Router();
 
-// Get jobs from configured employer sources
+// Get all available jobs (public endpoint)
 router.get("/", async (req, res) => {
   try {
     const result = await getAllJobs();
@@ -37,7 +37,7 @@ router.get(
     try {
       const profile = req.user.profile || {};
 
-      // Candidate's manually entered and resume-detected skills
+      // Combine manually entered and resume-detected skills
       const candidateSkills = [
         ...(profile.skills || []),
         ...(profile.resumeSkills || []),
@@ -56,7 +56,7 @@ router.get(
         ).values(),
       ];
 
-      // Candidate information for the matching engine
+      // Prepare candidate information
       const candidateProfile = {
         skills: uniqueSkills,
         resumeSkills: [],
@@ -67,22 +67,26 @@ router.get(
       // Fetch available jobs
       const result = await getAllJobs();
 
-      // Generate recommendations
-      const recommendations = result.jobs.map((job) => {
-        const analysis = matchJobToCandidate(job, candidateProfile);
+      // Generate job recommendations
+      const recommendations = result.jobs
+        .map((job) => {
+          const analysis = matchJobToCandidate(job, candidateProfile);
 
-        return {
-          ...job,
-          matchPercentage: analysis?.matchPercentage ?? null,
-          matchedSkills: analysis?.matchedSkills || [],
-          missingSkills: analysis?.missingSkills || [],
-          totalRequiredSkills: analysis?.totalRequiredSkills || 0,
-          matchMessage:
-            analysis?.matchMessage ||
-            "Not enough information to calculate a reliable match.",
-          matchFactors: analysis?.matchFactors || [],
-        };
-      });
+          return {
+            ...job,
+            matchPercentage: analysis?.matchPercentage ?? null,
+            matchedSkills: analysis?.matchedSkills || [],
+            missingSkills: analysis?.missingSkills || [],
+            totalRequiredSkills: analysis?.totalRequiredSkills || 0,
+            matchMessage:
+              analysis?.matchMessage ||
+              "Not enough information to calculate a reliable match.",
+            matchFactors: analysis?.matchFactors || [],
+          };
+        })
+        // Hide jobs that the matching engine cannot classify and score.
+        // Senior technical jobs remain visible with their reduced scores.
+        .filter((job) => job.matchPercentage !== null);
 
       // India-first sorting:
       // 1. India-based jobs
@@ -91,7 +95,7 @@ router.get(
       // 4. Remote jobs with unspecified country eligibility
       // 5. Location-restricted international jobs
       //
-      // Within each location group, higher skill/profile matches rank first.
+      // Within each location group, higher match scores rank first.
       recommendations.sort((a, b) => {
         const locationDifference =
           (b.locationPriority ?? 1) - (a.locationPriority ?? 1);
@@ -100,15 +104,12 @@ router.get(
           return locationDifference;
         }
 
-        if (a.matchPercentage === null) return 1;
-        if (b.matchPercentage === null) return -1;
-
         return b.matchPercentage - a.matchPercentage;
       });
 
       return res.status(200).json({
         success: true,
-        message: "India-first personalized job recommendations generated successfully.",
+        message: "India-first personalized technical job recommendations generated successfully.",
         totalJobs: recommendations.length,
         candidateSkills: uniqueSkills,
         careerInterests: candidateProfile.careerInterests,

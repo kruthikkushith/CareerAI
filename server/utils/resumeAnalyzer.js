@@ -12,11 +12,7 @@ const skillDatabase = [
 ];
 
 const genericSkills = [
-  "Git",
-  "GitHub",
-  "Excel",
-  "Agile",
-  "Jira"
+  "Git", "GitHub", "Excel", "Agile", "Jira"
 ];
 
 const technicalSkills = skillDatabase.filter(
@@ -103,7 +99,7 @@ function getExperienceYears(value = "") {
   return null;
 }
 
-function getRequiredExperience(text) {
+function getRequiredExperience(text = "") {
   const patterns = [
     /(?:minimum|min\.?|at least|more than|over)\s*(\d+(?:\.\d+)?)\s*\+?\s*years?/i,
     /(\d+(?:\.\d+)?)\s*\+?\s*years?\s+of\s+(?:relevant\s+)?experience/i,
@@ -170,7 +166,6 @@ function getCandidateSeniority(years, experience = "") {
   }
 
   if (years === null) return "unknown";
-  if (years === 0) return "entry";
   if (years < 2) return "entry";
   if (years < 5) return "mid";
 
@@ -277,9 +272,6 @@ function getSkillMatch(jobText, candidateSkills) {
     (skill) => !candidateSet.has(skill.toLowerCase())
   );
 
-  // A description mentioning only one or two skills provides
-  // limited evidence for calculating a reliable skill match.
-  // Three or more detected skills provide full evidence coverage.
   const evidenceCoverage = Math.min(
     detectedSkills.length / 3,
     1
@@ -329,7 +321,7 @@ export function matchJobToCandidate(job, candidateProfile = {}) {
     ? candidateProfile.careerInterests
     : [];
 
-  // Reject clearly unrelated non-technical jobs.
+  // Exclude unrelated jobs from technical recommendations.
   if (isNonTechnicalJob(jobTitle) || !isTechnicalJob(jobTitle)) {
     return {
       matchPercentage: null,
@@ -337,13 +329,12 @@ export function matchJobToCandidate(job, candidateProfile = {}) {
       missingSkills: [],
       totalRequiredSkills: 0,
       matchMessage:
-        "This job does not appear to match the technical career categories supported by your profile.",
+        "This job does not match the technical career categories supported by your profile.",
       matchFactors: []
     };
   }
 
   const skillResult = getSkillMatch(jobText, uniqueSkills);
-
   const interestScore = getInterestMatch(jobTitle, interests);
 
   const candidateYears = getExperienceYears(
@@ -375,20 +366,20 @@ export function matchJobToCandidate(job, candidateProfile = {}) {
       intern: {
         intern: 100,
         entry: 90,
-        mid: 45,
+        mid: 30,
         senior: 0
       },
       entry: {
         intern: 90,
         entry: 100,
-        mid: 60,
-        senior: 10
+        mid: 40,
+        senior: 5
       },
       mid: {
         intern: 40,
         entry: 60,
         mid: 100,
-        senior: 60
+        senior: 50
       },
       senior: {
         intern: 20,
@@ -402,8 +393,7 @@ export function matchJobToCandidate(job, candidateProfile = {}) {
       seniorityScores[candidateSeniority]?.[jobSeniority] ?? null;
   }
 
-  // Without technical skills in the job description, a reliable
-  // technical match cannot be calculated.
+  // Do not calculate a match without technical skill evidence.
   if (!skillResult) {
     return {
       matchPercentage: null,
@@ -416,9 +406,7 @@ export function matchJobToCandidate(job, candidateProfile = {}) {
     };
   }
 
-  // Fixed weights always add up to 100.
-  // When information is missing, use a neutral score of 50
-  // rather than removing that factor and inflating the result.
+  // All factors use fixed weights totaling 100.
   const factors = [
     {
       name: "Skills",
@@ -451,12 +439,42 @@ export function matchJobToCandidate(job, candidateProfile = {}) {
     }
   ];
 
-  const matchPercentage = Math.round(
+  let matchPercentage = Math.round(
     factors.reduce(
       (total, factor) => total + factor.score * factor.weight,
       0
     ) / 100
   );
+
+  // Keep senior technical jobs visible, but cap their scores
+  // for interns and freshers so skill overlap cannot inflate suitability.
+  if (
+    candidateSeniority === "intern" ||
+    candidateSeniority === "entry"
+  ) {
+    if (jobSeniority === "senior") {
+      matchPercentage = Math.min(matchPercentage, 30);
+    } else if (jobSeniority === "mid") {
+      matchPercentage = Math.min(matchPercentage, 55);
+    }
+  }
+
+  // Explicit experience requirements must also affect suitability.
+  if (
+    candidateYears !== null &&
+    requiredYears !== null &&
+    candidateYears < requiredYears
+  ) {
+    const experienceCap =
+      candidateSeniority === "intern" ||
+      candidateSeniority === "entry"
+        ? requiredYears >= 5
+          ? 20
+          : 45
+        : 60;
+
+    matchPercentage = Math.min(matchPercentage, experienceCap);
+  }
 
   return {
     matchPercentage,
@@ -464,7 +482,7 @@ export function matchJobToCandidate(job, candidateProfile = {}) {
     missingSkills: skillResult.missingSkills,
     totalRequiredSkills: skillResult.totalRequiredSkills,
     matchMessage:
-      "Estimated match based on technical skill matches, skill evidence, career interests, experience and seniority. Missing information is treated as neutral.",
+      "Estimated match based on technical skills, career interests, experience and seniority. Senior and experience-ineligible roles receive lower scores for early-career candidates.",
     matchFactors: factors.map(({ name, score }) => ({
       name,
       score
