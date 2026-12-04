@@ -33,8 +33,15 @@ router.get("/", protect, (req, res) => {
 // UPDATE LOGGED-IN CANDIDATE PROFILE
 router.put("/", protect, async (req, res) => {
   try {
-    const { name, phone, location, skills, education, experience } =
-      req.body;
+    const {
+      name,
+      phone,
+      location,
+      skills,
+      education,
+      experience,
+      careerInterests,
+    } = req.body;
 
     const user = req.user;
 
@@ -119,6 +126,24 @@ router.put("/", protect, async (req, res) => {
       user.profile.experience = experience.trim();
     }
 
+    // Update career interests
+    if (careerInterests !== undefined) {
+      if (
+        !Array.isArray(careerInterests) ||
+        !careerInterests.every((interest) => typeof interest === "string")
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Career interests must be provided as a list of text values.",
+        });
+      }
+
+      user.profile.careerInterests = careerInterests
+        .map((interest) => interest.trim())
+        .filter((interest) => interest.length > 0);
+    }
+
+    // Save profile to MongoDB
     await user.save();
 
     return res.status(200).json({

@@ -11,7 +11,7 @@ router.get("/", async (req, res) => {
   try {
     const result = await getAllJobs();
 
-    res.json({
+    res.status(200).json({
       success: true,
       message: "Job listings fetched successfully.",
       totalJobs: result.totalJobs,
@@ -28,47 +28,62 @@ router.get("/", async (req, res) => {
   }
 });
 
-// Get personalized job recommendations for logged-in candidates
+// Get personalized job recommendations
 router.get(
   "/recommended",
   protect,
   authorize("CANDIDATE"),
   async (req, res) => {
     try {
-      // Get manually entered profile skills
-      const profileSkills = req.user.profile?.skills || [];
+      const profile = req.user.profile || {};
 
-      // Get automatically detected resume skills
-      const resumeSkills = req.user.profile?.resumeSkills || [];
-
-      // Combine both skill lists and remove duplicates
+      // Candidate's manually entered and resume-detected skills
       const candidateSkills = [
-        ...new Set(
-          [...profileSkills, ...resumeSkills].map((skill) =>
-            skill.trim()
-          ).filter(Boolean)
-        ),
+        ...(profile.skills || []),
+        ...(profile.resumeSkills || []),
+      ]
+        .filter((skill) => typeof skill === "string")
+        .map((skill) => skill.trim())
+        .filter(Boolean);
+
+      // Remove duplicate skills
+      const uniqueSkills = [
+        ...new Map(
+          candidateSkills.map((skill) => [
+            skill.toLowerCase(),
+            skill,
+          ])
+        ).values(),
       ];
+
+      // Candidate information for the matching engine
+      const candidateProfile = {
+        skills: uniqueSkills,
+        resumeSkills: [],
+        experience: profile.experience || "",
+        careerInterests: profile.careerInterests || [],
+      };
 
       // Fetch available jobs
       const result = await getAllJobs();
 
-      // Match every job against candidate skills
+      // Generate recommendations
       const recommendations = result.jobs.map((job) => {
-        const analysis = matchJobToCandidate(job, candidateSkills);
+        const analysis = matchJobToCandidate(job, candidateProfile);
 
         return {
           ...job,
-          matchPercentage: analysis.matchPercentage,
-          matchedSkills: analysis.matchedSkills,
-          missingSkills: analysis.missingSkills,
-          totalRequiredSkills: analysis.totalRequiredSkills,
-          matchMessage: analysis.message,
+          matchPercentage: analysis?.matchPercentage ?? null,
+          matchedSkills: analysis?.matchedSkills || [],
+          missingSkills: analysis?.missingSkills || [],
+          totalRequiredSkills: analysis?.totalRequiredSkills || 0,
+          matchMessage: analysis?.matchMessage ||
+            "Not enough information to calculate a reliable match.",
+          matchFactors: analysis?.matchFactors || [],
         };
       });
 
-      // Sort highest matching jobs first.
-      // Jobs without enough skill information appear last.
+      // Sort highest matches first
       recommendations.sort((a, b) => {
         if (a.matchPercentage === null) return 1;
         if (b.matchPercentage === null) return -1;
@@ -76,18 +91,19 @@ router.get(
         return b.matchPercentage - a.matchPercentage;
       });
 
-      res.status(200).json({
+      return res.status(200).json({
         success: true,
         message: "Personalized job recommendations generated successfully.",
         totalJobs: recommendations.length,
-        candidateSkills,
+        candidateSkills: uniqueSkills,
+        careerInterests: candidateProfile.careerInterests,
         recommendations,
         errors: result.errors,
       });
     } catch (error) {
       console.error("Job recommendation error:", error.message);
 
-      res.status(500).json({
+      return res.status(500).json({
         success: false,
         message: "Unable to generate job recommendations.",
       });

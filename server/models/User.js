@@ -70,6 +70,10 @@ const userSchema = new mongoose.Schema(
         trim: true,
         default: "",
       },
+      careerInterests: {
+        type: [String],
+        default: [],
+      },
     },
 
     isActive: {

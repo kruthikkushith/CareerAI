@@ -824,3 +824,65 @@
     padding: 16px;
   }
 }
+/* CAREER INTERESTS */
+
+.career-interests-section {
+  margin-top: 10px;
+}
+
+.career-interests-section > label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.career-interests-section > p {
+  margin-bottom: 15px;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.career-interests-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.career-interest-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  cursor: pointer;
+  color: #334155;
+  font-size: 13px;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.career-interest-option:hover {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.career-interest-option input {
+  width: 16px;
+  height: 16px;
+  accent-color: #2563eb;
+  cursor: pointer;
+}
+
+.career-interests-section > small {
+  color: #64748b;
+  font-size: 12px;
+}
+
+@media (max-width: 600px) {
+  .career-interests-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -16,25 +16,29 @@ function CandidateDashboard() {
     skills: "",
     education: "",
     experience: "",
+    careerInterests: [],
   });
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+
   // Resume upload states
-const [selectedResume, setSelectedResume] = useState(null);
-const [uploadingResume, setUploadingResume] = useState(false);
-const [resumeError, setResumeError] = useState("");
-const [resumeMessage, setResumeMessage] = useState("");
-const [extractedResumeText, setExtractedResumeText] = useState("");
-const [detectedSkills, setDetectedSkills] = useState([]);
-const [skillAnalysis, setSkillAnalysis] = useState(null);
-// Job recommendation states
-const [recommendations, setRecommendations] = useState([]);
-const [recommendationsLoading, setRecommendationsLoading] = useState(true);
-const [recommendationsError, setRecommendationsError] = useState("");
-const [recommendationRefresh, setRecommendationRefresh] = useState(0);
+  const [selectedResume, setSelectedResume] = useState(null);
+  const [uploadingResume, setUploadingResume] = useState(false);
+  const [resumeError, setResumeError] = useState("");
+  const [resumeMessage, setResumeMessage] = useState("");
+  const [extractedResumeText, setExtractedResumeText] = useState("");
+  const [detectedSkills, setDetectedSkills] = useState([]);
+  const [skillAnalysis, setSkillAnalysis] = useState(null);
+
+  // Job recommendation states
+  const [recommendations, setRecommendations] = useState([]);
+  const [recommendationsLoading, setRecommendationsLoading] = useState(true);
+  const [recommendationsError, setRecommendationsError] = useState("");
+  const [recommendationRefresh, setRecommendationRefresh] = useState(0);
+
   const handleLogout = () => {
     localStorage.removeItem("careerai_token");
     localStorage.removeItem("careerai_user");
@@ -44,7 +48,7 @@ const [recommendationRefresh, setRecommendationRefresh] = useState(0);
     navigate("/login", { replace: true });
   };
 
-  // Fetch candidate profile from backend
+  // Fetch candidate profile
   useEffect(() => {
     const fetchProfile = async () => {
       const token =
@@ -84,6 +88,7 @@ const [recommendationRefresh, setRecommendationRefresh] = useState(0);
           skills: user.profile?.skills?.join(", ") || "",
           education: user.profile?.education || "",
           experience: user.profile?.experience || "",
+          careerInterests: user.profile?.careerInterests || [],
         });
       } catch (err) {
         setError(err.message || "Unable to connect to the server.");
@@ -94,7 +99,8 @@ const [recommendationRefresh, setRecommendationRefresh] = useState(0);
 
     fetchProfile();
   }, [navigate]);
-    // Fetch personalized job recommendations
+
+  // Fetch personalized job recommendations
   useEffect(() => {
     const fetchRecommendations = async () => {
       const token =
@@ -119,11 +125,7 @@ const [recommendationRefresh, setRecommendationRefresh] = useState(0);
         const data = await response.json();
 
         if (response.status === 401) {
-          localStorage.removeItem("careerai_token");
-          localStorage.removeItem("careerai_user");
-          sessionStorage.removeItem("careerai_token");
-          sessionStorage.removeItem("careerai_user");
-          navigate("/login", { replace: true });
+          handleLogout();
           return;
         }
 
@@ -156,7 +158,7 @@ const [recommendationRefresh, setRecommendationRefresh] = useState(0);
     }));
   };
 
-  // Save candidate profile to MongoDB
+  // Save candidate profile
   const handleSaveProfile = async (e) => {
     e.preventDefault();
 
@@ -190,6 +192,7 @@ const [recommendationRefresh, setRecommendationRefresh] = useState(0);
             .filter(Boolean),
           education: profile.education,
           experience: profile.experience,
+          careerInterests: profile.careerInterests,
         }),
       });
 
@@ -216,12 +219,15 @@ const [recommendationRefresh, setRecommendationRefresh] = useState(0);
         ? localStorage
         : sessionStorage;
 
-      storage.setItem("careerai_user", JSON.stringify({
-        id: updatedUser.id,
-        name: updatedUser.name,
-        email: updatedUser.email,
-        role: updatedUser.role,
-      }));
+      storage.setItem(
+        "careerai_user",
+        JSON.stringify({
+          id: updatedUser.id,
+          name: updatedUser.name,
+          email: updatedUser.email,
+          role: updatedUser.role,
+        })
+      );
 
       setMessage("Your profile has been saved successfully!");
       setRecommendationRefresh((current) => current + 1);
@@ -232,7 +238,7 @@ const [recommendationRefresh, setRecommendationRefresh] = useState(0);
     }
   };
 
-  // Upload resume to backend and extract text
+  // Upload resume
   const handleUploadResume = async () => {
     setResumeError("");
     setResumeMessage("");
@@ -298,7 +304,6 @@ const [recommendationRefresh, setRecommendationRefresh] = useState(0);
       setUploadingResume(false);
     }
   };
-
 
   return (
     <div className="candidate-dashboard">
@@ -481,6 +486,52 @@ const [recommendationRefresh, setRecommendationRefresh] = useState(0);
                         rows="3"
                       />
                     </label>
+
+                    <div className="profile-full-width career-interests-section">
+                      <label>Career Interests</label>
+
+                      <p>Select the job roles you are interested in:</p>
+
+                      <div className="career-interests-grid">
+                        {[
+                          "Full Stack Developer",
+                          "Frontend Developer",
+                          "Backend Developer",
+                          "Java Developer",
+                          "Python Developer",
+                          "Software Engineer",
+                          "Data Analyst",
+                          "Data Scientist",
+                          "Machine Learning Engineer",
+                          "AI Engineer",
+                          "DevOps Engineer",
+                          "Cloud Engineer",
+                          "Cybersecurity Engineer",
+                          "Mobile App Developer",
+                          "UI/UX Designer",
+                        ].map((interest) => (
+                          <label className="career-interest-option" key={interest}>
+                            <input
+                              type="checkbox"
+                              checked={profile.careerInterests.includes(interest)}
+                              onChange={(e) => {
+                                setProfile((previousProfile) => ({
+                                  ...previousProfile,
+                                  careerInterests: e.target.checked
+                                    ? [...previousProfile.careerInterests, interest]
+                                    : previousProfile.careerInterests.filter(
+                                        (item) => item !== interest
+                                      ),
+                                }));
+                              }}
+                            />
+                            <span>{interest}</span>
+                          </label>
+                        ))}
+                      </div>
+
+                      <small>You can select multiple career interests.</small>
+                    </div>
                   </div>
 
                   <button type="submit" disabled={saving}>
@@ -491,252 +542,295 @@ const [recommendationRefresh, setRecommendationRefresh] = useState(0);
             )}
           </article>
 
-          
-<article className="candidate-panel" id="resume">
-  <div className="candidate-panel-heading">
-    <div>
-      <h3>Resume Upload & Analysis</h3>
-      <p>Upload your resume to extract its text.</p>
-    </div>
-    <span>PDF Supported</span>
-  </div>
-
-  <div className="resume-upload-area">
-    <label htmlFor="resume-file">
-      Select your resume (PDF only)
-    </label>
-
-    <input
-      id="resume-file"
-      type="file"
-      accept="application/pdf,.pdf"
-      onChange={(e) => {
-        setSelectedResume(e.target.files?.[0] || null);
-        setResumeError("");
-        setResumeMessage("");
-        setExtractedResumeText("");
-      }}
-    />
-
-    {selectedResume && (
-      <p className="resume-file-name">
-        Selected file: {selectedResume.name}
-      </p>
-    )}
-
-    <button
-      type="button"
-      onClick={handleUploadResume}
-      disabled={uploadingResume}
-      className="resume-upload-btn"
-    >
-      {uploadingResume ? "Uploading..." : "Upload Resume"}
-    </button>
-
-    {resumeError && (
-      <p className="resume-error" role="alert">
-        {resumeError}
-      </p>
-    )}
-
-    {resumeMessage && (
-      <p className="resume-success" role="status">
-        {resumeMessage}
-      </p>
-    )}
-  </div>
-
-  
-{detectedSkills.length > 0 && (
-  <div className="resume-detected-skills">
-    <h4>Skills Detected in Your Resume</h4>
-    <p>CareerAI identified these skills from your resume:</p>
-
-    <div className="resume-skills-list">
-      {detectedSkills.map((skill, index) => (
-        <span className="resume-skill-tag" key={index}>
-          {skill}
-        </span>
-      ))}
-    </div>
-  </div>
-)}
-{skillAnalysis && (
-  <div className="skill-analysis-section">
-    <h4>Resume vs Profile Skill Analysis</h4>
-
-    <p>
-      Skills matched between your resume and profile:
-      <strong> {skillAnalysis.matchCount}</strong>
-    </p>
-
-    <div className="skill-analysis-group">
-      <h5>In Your Resume but Not in Your Profile</h5>
-
-      {skillAnalysis.missingFromProfile.length > 0 ? (
-        <div className="resume-skills-list">
-          {skillAnalysis.missingFromProfile.map((skill, index) => (
-            <span className="resume-skill-tag" key={index}>
-              {skill}
-            </span>
-          ))}
-        </div>
-      ) : (
-        <p>All detected resume skills are already in your profile.</p>
-      )}
-    </div>
-
-    <div className="skill-analysis-group">
-      <h5>In Your Profile but Not Detected in Your Resume</h5>
-
-      {skillAnalysis.missingFromResume.length > 0 ? (
-        <div className="resume-skills-list">
-          {skillAnalysis.missingFromResume.map((skill, index) => (
-            <span className="resume-skill-tag" key={index}>
-              {skill}
-            </span>
-          ))}
-        </div>
-      ) : (
-        <p>All your profile skills were detected in your resume.</p>
-      )}
-    </div>
-
-    <p className="skill-analysis-note">
-      Note: A skill not detected in your resume may simply be missing from
-      the document or not recognized by CareerAI. It does not mean you
-      lack that skill.
-    </p>
-  </div>
-)}
-
-{extractedResumeText && (
-  <details className="resume-extracted-result">
-    <summary>View Extracted Resume Text</summary>
-    <pre>{extractedResumeText}</pre>
-  </details>
-)}
-
-</article>
-
-        </section>
-
-        <section className="candidate-panel candidate-section" id="recommendations">
-  <div className="candidate-panel-heading">
-    <div>
-      <h3>Recommended Jobs</h3>
-      <p>Job opportunities ranked by your matching skills.</p>
-    </div>
-    <span>{recommendations.length} Jobs Found</span>
-  </div>
-
-  {recommendationsLoading ? (
-    <div className="candidate-empty-state">
-      <h4>Loading your job recommendations...</h4>
-      <p>Please wait while CareerAI analyses your skills.</p>
-    </div>
-  ) : recommendationsError ? (
-    <div className="candidate-empty-state">
-      <h4>Unable to load recommendations</h4>
-      <p>{recommendationsError}</p>
-      <button
-        type="button"
-        onClick={() =>
-          setRecommendationRefresh((current) => current + 1)
-        }
-      >
-        Try Again
-      </button>
-    </div>
-  ) : recommendations.length === 0 ? (
-    <div className="candidate-empty-state">
-      <h4>No recommendations available</h4>
-      <p>Update your profile skills or upload your resume to get recommendations.</p>
-    </div>
-  ) : (
-    <>
-      <div className="recommendation-list">
-        {recommendations.slice(0, 10).map((job, index) => {
-          const jobLink =
-            job.applicationUrl ||
-            job.jobUrl ||
-            job.url ||
-            job.absolute_url;
-
-          return (
-            <article
-              className="recommendation-card"
-              key={job.id || job.jobId || jobLink || `${job.title}-${index}`}
-            >
-              <div className="recommendation-top">
-                <div>
-                  <h4>{job.title || "Untitled Job"}</h4>
-                  <p>{job.company || "Company not specified"}</p>
-                  <p>{job.location || "Location not specified"}</p>
-                </div>
-
-                <span className="recommendation-match">
-                  {job.matchPercentage === null
-                    ? "Match unavailable"
-                    : `${job.matchPercentage}% skill match`}
-                </span>
+          <article className="candidate-panel" id="resume">
+            <div className="candidate-panel-heading">
+              <div>
+                <h3>Resume Upload & Analysis</h3>
+                <p>Upload your resume to extract its text.</p>
               </div>
+              <span>PDF Supported</span>
+            </div>
 
-              <div className="recommendation-skills">
-                <strong>Matched Skills:</strong>
-                <div>
-                  {job.matchedSkills?.length > 0 ? (
-                    job.matchedSkills.map((skill) => (
-                      <span className="recommendation-skill-tag" key={skill}>
-                        {skill}
-                      </span>
-                    ))
+            <div className="resume-upload-area">
+              <label htmlFor="resume-file">
+                Select your resume (PDF only)
+              </label>
+
+              <input
+                id="resume-file"
+                type="file"
+                accept="application/pdf,.pdf"
+                onChange={(e) => {
+                  setSelectedResume(e.target.files?.[0] || null);
+                  setResumeError("");
+                  setResumeMessage("");
+                  setExtractedResumeText("");
+                }}
+              />
+
+              {selectedResume && (
+                <p className="resume-file-name">
+                  Selected file: {selectedResume.name}
+                </p>
+              )}
+
+              <button
+                type="button"
+                onClick={handleUploadResume}
+                disabled={uploadingResume}
+                className="resume-upload-btn"
+              >
+                {uploadingResume ? "Uploading..." : "Upload Resume"}
+              </button>
+
+              {resumeError && (
+                <p className="resume-error" role="alert">
+                  {resumeError}
+                </p>
+              )}
+
+              {resumeMessage && (
+                <p className="resume-success" role="status">
+                  {resumeMessage}
+                </p>
+              )}
+            </div>
+
+            {detectedSkills.length > 0 && (
+              <div className="resume-detected-skills">
+                <h4>Skills Detected in Your Resume</h4>
+                <p>CareerAI identified these skills from your resume:</p>
+
+                <div className="resume-skills-list">
+                  {detectedSkills.map((skill, index) => (
+                    <span className="resume-skill-tag" key={index}>
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {skillAnalysis && (
+              <div className="skill-analysis-section">
+                <h4>Resume vs Profile Skill Analysis</h4>
+
+                <p>
+                  Skills matched between your resume and profile:
+                  <strong> {skillAnalysis.matchCount}</strong>
+                </p>
+
+                <div className="skill-analysis-group">
+                  <h5>In Your Resume but Not in Your Profile</h5>
+
+                  {skillAnalysis.missingFromProfile.length > 0 ? (
+                    <div className="resume-skills-list">
+                      {skillAnalysis.missingFromProfile.map((skill, index) => (
+                        <span className="resume-skill-tag" key={index}>
+                          {skill}
+                        </span>
+                      ))}
+                    </div>
                   ) : (
-                    <span>No matching skills detected</span>
+                    <p>All detected resume skills are already in your profile.</p>
                   )}
                 </div>
+
+                <div className="skill-analysis-group">
+                  <h5>In Your Profile but Not Detected in Your Resume</h5>
+
+                  {skillAnalysis.missingFromResume.length > 0 ? (
+                    <div className="resume-skills-list">
+                      {skillAnalysis.missingFromResume.map((skill, index) => (
+                        <span className="resume-skill-tag" key={index}>
+                          {skill}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p>All your profile skills were detected in your resume.</p>
+                  )}
+                </div>
+
+                <p className="skill-analysis-note">
+                  Note: A skill not detected in your resume may simply be
+                  missing from the document or not recognized by CareerAI.
+                  It does not mean you lack that skill.
+                </p>
+              </div>
+            )}
+
+            {extractedResumeText && (
+              <details className="resume-extracted-result">
+                <summary>View Extracted Resume Text</summary>
+                <pre>{extractedResumeText}</pre>
+              </details>
+            )}
+          </article>
+        </section>
+
+        {/* Recommended Jobs */}
+        <section className="candidate-panel candidate-section" id="recommendations">
+          <div className="candidate-panel-heading">
+            <div>
+              <h3>Recommended Jobs</h3>
+              <p>
+                Ranked using available skills, career interests and experience
+                information.
+              </p>
+            </div>
+            <span>{recommendations.length} Jobs Found</span>
+          </div>
+
+          {recommendationsLoading ? (
+            <div className="candidate-empty-state">
+              <h4>Loading your job recommendations...</h4>
+              <p>Please wait while CareerAI analyses your skills.</p>
+            </div>
+          ) : recommendationsError ? (
+            <div className="candidate-empty-state">
+              <h4>Unable to load recommendations</h4>
+              <p>{recommendationsError}</p>
+              <button
+                type="button"
+                onClick={() =>
+                  setRecommendationRefresh((current) => current + 1)
+                }
+              >
+                Try Again
+              </button>
+            </div>
+          ) : recommendations.length === 0 ? (
+            <div className="candidate-empty-state">
+              <h4>No recommendations available</h4>
+              <p>
+                Update your profile skills or upload your resume to get
+                recommendations.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="recommendation-list">
+                {recommendations.slice(0, 10).map((job, index) => {
+                  const jobLink =
+                    job.applicationUrl ||
+                    job.jobUrl ||
+                    job.url ||
+                    job.absolute_url;
+
+                  return (
+                    <article
+                      className="recommendation-card"
+                      key={
+                        job.id ||
+                        job.jobId ||
+                        jobLink ||
+                        `${job.title}-${index}`
+                      }
+                    >
+                      <div className="recommendation-top">
+                        <div>
+                          <h4>{job.title || "Untitled Job"}</h4>
+                          <p>{job.company || "Company not specified"}</p>
+                          <p>{job.location || "Location not specified"}</p>
+                        </div>
+
+                        <span className="recommendation-match">
+                          {job.matchPercentage === null ||
+                          job.matchPercentage === undefined
+                            ? "Overall match unavailable"
+                            : `${job.matchPercentage}% Overall match`}
+                        </span>
+                      </div>
+
+                      {job.matchFactors?.length > 0 && (
+                        <div className="recommendation-factors">
+                          <strong>Match breakdown:</strong>
+                          <div>
+                            {job.matchFactors.map((factor) => (
+                              <span key={factor.name}>
+                                {factor.name}: {factor.score}%
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="recommendation-skills">
+                        <strong>Matched Skills:</strong>
+                        <div>
+                          {job.matchedSkills?.length > 0 ? (
+                            job.matchedSkills.map((skill) => (
+                              <span
+                                className="recommendation-skill-tag"
+                                key={skill}
+                              >
+                                {skill}
+                              </span>
+                            ))
+                          ) : (
+                            <span>No matching skills detected</span>
+                          )}
+                        </div>
+                      </div>
+
+                      {job.missingSkills?.length > 0 && (
+                        <div className="recommendation-skills">
+                          <strong>Skills to Improve:</strong>
+                          <div>
+                            {job.missingSkills.map((skill) => (
+                              <span
+                                className="recommendation-skill-tag missing"
+                                key={skill}
+                              >
+                                {skill}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {job.matchMessage && (
+                        <p className="recommendation-note">
+                          {job.matchMessage}
+                        </p>
+                      )}
+
+                      {job.matchPercentage === null &&
+                        job.matchFactors?.some(
+                          (factor) => factor.name === "Career interest"
+                        ) && (
+                          <p className="recommendation-note">
+                            Career interest may match this job, but a reliable
+                            overall technical skill match is unavailable.
+                          </p>
+                        )}
+
+                      {jobLink ? (
+                        <a
+                          className="recommendation-link"
+                          href={jobLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          View Job & Apply
+                        </a>
+                      ) : (
+                        <span>Application link unavailable</span>
+                      )}
+                    </article>
+                  );
+                })}
               </div>
 
-              {job.missingSkills?.length > 0 && (
-                <div className="recommendation-skills">
-                  <strong>Skills to Improve:</strong>
-                  <div>
-                    {job.missingSkills.map((skill) => (
-                      <span
-                        className="recommendation-skill-tag missing"
-                        key={skill}
-                      >
-                        {skill}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {jobLink ? (
-                <a
-                  className="recommendation-link"
-                  href={jobLink}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  View Job & Apply
-                </a>
-              ) : (
-                <span>Application link unavailable</span>
-              )}
-            </article>
-          );
-        })}
-      </div>
-
-      <p className="recommendation-note">
-        Skill match is an indicator of skill overlap only. It does not
-        evaluate seniority, experience, eligibility or guarantee job suitability.
-      </p>
-    </>
-  )}
-</section>
+              <p className="recommendation-note">
+                Overall match is an estimate based on the available matching
+                factors. It does not guarantee job suitability, eligibility
+                or selection.
+              </p>
+            </>
+          )}
+        </section>
 
         <section className="candidate-content-grid candidate-section">
           <article className="candidate-panel" id="saved-jobs">
@@ -764,7 +858,10 @@ const [recommendationRefresh, setRecommendationRefresh] = useState(0);
           </article>
         </section>
 
-        <section className="candidate-panel candidate-section" id="notifications">
+        <section
+          className="candidate-panel candidate-section"
+          id="notifications"
+        >
           <h3>Notifications</h3>
           <p className="candidate-description">
             Stay updated about job matches and application activity.
