@@ -39,6 +39,14 @@ function CandidateDashboard() {
   const [recommendationsError, setRecommendationsError] = useState("");
   const [recommendationRefresh, setRecommendationRefresh] = useState(0);
 
+  // Saved jobs states
+  const [savedJobs, setSavedJobs] = useState([]);
+  const [savedJobsLoading, setSavedJobsLoading] = useState(true);
+  const [savedJobsError, setSavedJobsError] = useState("");
+  const [savingJobId, setSavingJobId] = useState("");
+  const [removingJobId, setRemovingJobId] = useState("");
+  const [savedJobsMessage, setSavedJobsMessage] = useState("");
+
   const handleLogout = () => {
     localStorage.removeItem("careerai_token");
     localStorage.removeItem("careerai_user");
@@ -148,6 +156,193 @@ function CandidateDashboard() {
     fetchRecommendations();
   }, [navigate, recommendationRefresh]);
 
+  // Fetch saved jobs
+  useEffect(() => {
+    const fetchSavedJobs = async () => {
+      const token =
+        localStorage.getItem("careerai_token") ||
+        sessionStorage.getItem("careerai_token");
+
+      if (!token) {
+        navigate("/login", { replace: true });
+        return;
+      }
+
+      setSavedJobsLoading(true);
+      setSavedJobsError("");
+
+      try {
+        const response = await fetch(`${API_URL}/saved-jobs`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        const data = await response.json();
+
+        if (response.status === 401) {
+          handleLogout();
+          return;
+        }
+
+        if (!response.ok) {
+          throw new Error(data.message || "Unable to load saved jobs.");
+        }
+
+        setSavedJobs(data.savedJobs || []);
+      } catch (err) {
+        setSavedJobsError(
+          err.message || "Unable to load saved jobs."
+        );
+      } finally {
+        setSavedJobsLoading(false);
+      }
+    };
+
+    fetchSavedJobs();
+  }, [navigate]);
+
+  // Check whether a job is already saved
+  const savedJobIds = new Set(
+    savedJobs.map((savedJob) => String(savedJob.jobId))
+  );
+
+  // Save a recommended job
+  const handleSaveJob = async (job) => {
+    const jobId = job.id || job.jobId;
+
+    if (!jobId) {
+      setSavedJobsError("Unable to save this job because its ID is missing.");
+      return;
+    }
+
+    const jobIdString = String(jobId);
+
+    if (savedJobIds.has(jobIdString)) {
+      setSavedJobsMessage("This job is already saved.");
+      return;
+    }
+
+    const token =
+      localStorage.getItem("careerai_token") ||
+      sessionStorage.getItem("careerai_token");
+
+    if (!token) {
+      handleLogout();
+      return;
+    }
+
+    setSavingJobId(jobIdString);
+    setSavedJobsError("");
+    setSavedJobsMessage("");
+
+    try {
+      const response = await fetch(`${API_URL}/saved-jobs`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          jobId: jobIdString,
+          company: job.company || "Company not specified",
+          title: job.title || "Untitled Job",
+          location: job.location || "",
+          jobUrl:
+            job.jobUrl ||
+            job.url ||
+            job.absolute_url ||
+            "",
+          applicationUrl:
+            job.applicationUrl ||
+            job.jobUrl ||
+            job.url ||
+            job.absolute_url ||
+            "",
+        }),
+      });
+
+      const data = await response.json();
+
+      if (response.status === 401) {
+        handleLogout();
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to save this job.");
+      }
+
+      setSavedJobs((previousJobs) => [
+        data.savedJob,
+        ...previousJobs.filter(
+          (item) => String(item.jobId) !== jobIdString
+        ),
+      ]);
+
+      setSavedJobsMessage("Job saved successfully!");
+    } catch (err) {
+      setSavedJobsError(err.message || "Unable to save this job.");
+    } finally {
+      setSavingJobId("");
+    }
+  };
+
+  // Remove a saved job
+  const handleRemoveSavedJob = async (jobId) => {
+    const token =
+      localStorage.getItem("careerai_token") ||
+      sessionStorage.getItem("careerai_token");
+
+    if (!token) {
+      handleLogout();
+      return;
+    }
+
+    const jobIdString = String(jobId);
+
+    setRemovingJobId(jobIdString);
+    setSavedJobsError("");
+    setSavedJobsMessage("");
+
+    try {
+      const response = await fetch(
+        `${API_URL}/saved-jobs/${encodeURIComponent(jobIdString)}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      const data = await response.json();
+
+      if (response.status === 401) {
+        handleLogout();
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to remove saved job.");
+      }
+
+      setSavedJobs((previousJobs) =>
+        previousJobs.filter(
+          (item) => String(item.jobId) !== jobIdString
+        )
+      );
+
+      setSavedJobsMessage("Job removed from your saved jobs.");
+    } catch (err) {
+      setSavedJobsError(
+        err.message || "Unable to remove this saved job."
+      );
+    } finally {
+      setRemovingJobId("");
+    }
+  };
+
   // Handle profile input changes
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -171,6 +366,7 @@ function CandidateDashboard() {
       sessionStorage.getItem("careerai_token");
 
     if (!token) {
+      setSaving(false);
       handleLogout();
       return;
     }
@@ -360,13 +556,13 @@ function CandidateDashboard() {
         <section className="candidate-stats">
           <article className="candidate-stat-card">
             <span>Recommended Jobs</span>
-            <h2>--</h2>
+            <h2>{recommendations.length}</h2>
             <small>Based on your profile</small>
           </article>
 
           <article className="candidate-stat-card">
             <span>Saved Jobs</span>
-            <h2>--</h2>
+            <h2>{savedJobs.length}</h2>
             <small>Your bookmarked opportunities</small>
           </article>
 
@@ -718,6 +914,13 @@ function CandidateDashboard() {
                     job.url ||
                     job.absolute_url;
 
+                  const jobId = job.id || job.jobId;
+                  const jobIdString = jobId ? String(jobId) : "";
+                  const isSaved = jobIdString
+                    ? savedJobIds.has(jobIdString)
+                    : false;
+                  const isSaving = savingJobId === jobIdString;
+
                   return (
                     <article
                       className="recommendation-card"
@@ -806,18 +1009,52 @@ function CandidateDashboard() {
                           </p>
                         )}
 
-                      {jobLink ? (
-                        <a
-                          className="recommendation-link"
-                          href={jobLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                      <div
+                        style={{
+                          display: "flex",
+                          flexWrap: "wrap",
+                          alignItems: "center",
+                          gap: "10px",
+                          marginTop: "12px",
+                        }}
+                      >
+                        {jobLink ? (
+                          <a
+                            className="recommendation-link"
+                            href={jobLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            View Job & Apply
+                          </a>
+                        ) : (
+                          <span>Application link unavailable</span>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => handleSaveJob(job)}
+                          disabled={!jobId || isSaved || isSaving}
+                          style={{
+                            padding: "10px 16px",
+                            border: "none",
+                            borderRadius: "6px",
+                            cursor:
+                              !jobId || isSaved || isSaving
+                                ? "not-allowed"
+                                : "pointer",
+                            background: isSaved ? "#e5e7eb" : "#5145cd",
+                            color: isSaved ? "#374151" : "#ffffff",
+                            opacity: isSaving ? 0.7 : 1,
+                          }}
                         >
-                          View Job & Apply
-                        </a>
-                      ) : (
-                        <span>Application link unavailable</span>
-                      )}
+                          {isSaved
+                            ? "Saved"
+                            : isSaving
+                              ? "Saving..."
+                              : "Save Job"}
+                        </button>
+                      </div>
                     </article>
                   );
                 })}
@@ -834,14 +1071,102 @@ function CandidateDashboard() {
 
         <section className="candidate-content-grid candidate-section">
           <article className="candidate-panel" id="saved-jobs">
-            <h3>Saved Jobs</h3>
-            <p className="candidate-description">
-              Keep track of opportunities you want to apply for.
-            </p>
-            <div className="candidate-empty-state">
-              <h4>No saved jobs yet</h4>
-              <p>Your saved opportunities will appear here.</p>
+            <div className="candidate-panel-heading">
+              <div>
+                <h3>Saved Jobs</h3>
+                <p>Keep track of opportunities you want to apply for.</p>
+              </div>
+              <span>{savedJobs.length} Saved</span>
             </div>
+
+            {savedJobsMessage && (
+              <p role="status" style={{ color: "green", marginBottom: "12px" }}>
+                {savedJobsMessage}
+              </p>
+            )}
+
+            {savedJobsError && (
+              <p role="alert" style={{ color: "red", marginBottom: "12px" }}>
+                {savedJobsError}
+              </p>
+            )}
+
+            {savedJobsLoading ? (
+              <div className="candidate-empty-state">
+                <p>Loading your saved jobs...</p>
+              </div>
+            ) : savedJobs.length === 0 ? (
+              <div className="candidate-empty-state">
+                <h4>No saved jobs yet</h4>
+                <p>
+                  Use the Save Job button on a recommendation to bookmark
+                  opportunities here.
+                </p>
+              </div>
+            ) : (
+              <div className="saved-job-list">
+                {savedJobs.map((job) => {
+                  const savedJobLink =
+                    job.applicationUrl || job.jobUrl;
+
+                  const isRemoving =
+                    removingJobId === String(job.jobId);
+
+                  return (
+                    <article
+                      className="saved-job-card"
+                      key={job._id || job.jobId}
+                      style={{
+                        padding: "16px",
+                        marginTop: "12px",
+                        border: "1px solid #e2e8f0",
+                        borderRadius: "8px",
+                      }}
+                    >
+                      <h4>{job.title}</h4>
+                      <p>{job.company}</p>
+                      <p>{job.location || "Location not specified"}</p>
+
+                      <div
+                        style={{
+                          display: "flex",
+                          flexWrap: "wrap",
+                          gap: "10px",
+                          marginTop: "12px",
+                        }}
+                      >
+                        {savedJobLink && (
+                          <a
+                            className="recommendation-link"
+                            href={savedJobLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            View Job & Apply
+                          </a>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSavedJob(job.jobId)}
+                          disabled={isRemoving}
+                          style={{
+                            padding: "10px 16px",
+                            border: "1px solid #dc2626",
+                            borderRadius: "6px",
+                            background: "#ffffff",
+                            color: "#dc2626",
+                            cursor: isRemoving ? "not-allowed" : "pointer",
+                          }}
+                        >
+                          {isRemoving ? "Removing..." : "Remove"}
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
           </article>
 
           <article className="candidate-panel" id="applications">
