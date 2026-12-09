@@ -680,3 +680,250 @@
     display: none;
   }
 }
+
+/* =========================================
+   ADMIN JOB MANAGEMENT
+========================================= */
+
+.admin-job-management {
+  margin-top: 22px;
+}
+
+.admin-job-management > .admin-panel-heading {
+  align-items: center;
+  margin-bottom: 22px;
+}
+
+.admin-job-management .admin-refresh-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.admin-job-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 26px;
+}
+
+.admin-job-stat {
+  padding: 18px;
+  border: 1px solid #ececf3;
+  border-radius: 11px;
+  background: #fafaff;
+}
+
+.admin-job-stat span {
+  display: block;
+  color: #77798d;
+  font-size: 12px;
+}
+
+.admin-job-stat strong {
+  display: block;
+  margin-top: 10px;
+  color: #282b40;
+  font-size: 25px;
+}
+
+.admin-job-sources,
+.admin-job-list-section {
+  padding-top: 22px;
+  margin-top: 22px;
+  border-top: 1px solid #f0f0f5;
+}
+
+.admin-job-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.admin-job-section-heading h3 {
+  margin: 0 0 6px;
+  color: #282b40;
+  font-size: 16px;
+}
+
+.admin-job-section-heading p {
+  margin: 0;
+  color: #85879a;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.admin-source-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.admin-source-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px;
+  border: 1px solid #ececf3;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.admin-source-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.admin-source-info strong {
+  color: #282b40;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.admin-source-info > span:not(.admin-status) {
+  color: #85879a;
+  font-size: 11px;
+}
+
+.admin-source-card .admin-status-button {
+  flex-shrink: 0;
+}
+
+.admin-job-filters {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) 180px 160px;
+  gap: 10px;
+  margin-bottom: 17px;
+}
+
+.admin-job-filters input,
+.admin-job-filters select {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 13px;
+  border: 1px solid #dedfeb;
+  border-radius: 8px;
+  outline: none;
+  color: #20243a;
+  background: #fff;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.admin-job-filters input:focus,
+.admin-job-filters select:focus {
+  border-color: #6558e8;
+  box-shadow: 0 0 0 3px #6558e81c;
+}
+
+.admin-jobs-table {
+  min-width: 850px;
+}
+
+.admin-job-title-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 150px;
+  max-width: 230px;
+  white-space: normal;
+}
+
+.admin-job-title-cell strong {
+  color: #282b40;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.admin-job-title-cell a {
+  color: #6558e8;
+  font-size: 11px;
+  text-decoration: none;
+}
+
+.admin-job-title-cell a:hover {
+  text-decoration: underline;
+}
+
+.admin-job-management .admin-pagination {
+  margin-top: 5px;
+}
+
+.admin-job-management .admin-alert {
+  margin-bottom: 15px;
+}
+
+/* =========================================
+   JOB MANAGEMENT RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 1100px) {
+  .admin-job-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-source-list {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-job-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .admin-job-filters input {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 750px) {
+  .admin-job-management > .admin-panel-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .admin-job-filters {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-job-filters input {
+    grid-column: auto;
+  }
+
+  .admin-source-card {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .admin-source-card .admin-status-button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 520px) {
+  .admin-job-stats {
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+
+  .admin-job-stat {
+    padding: 13px;
+  }
+
+  .admin-job-stat strong {
+    font-size: 22px;
+  }
+
+  .admin-job-management {
+    padding: 16px;
+  }
+
+  .admin-job-section-heading h3 {
+    font-size: 14px;
+  }
+}

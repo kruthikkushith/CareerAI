@@ -47,6 +47,15 @@ function CandidateDashboard() {
   const [removingJobId, setRemovingJobId] = useState("");
   const [savedJobsMessage, setSavedJobsMessage] = useState("");
 
+  // Application tracking states
+  const [applications, setApplications] = useState([]);
+  const [applicationsLoading, setApplicationsLoading] = useState(true);
+  const [applicationsError, setApplicationsError] = useState("");
+  const [applicationsMessage, setApplicationsMessage] = useState("");
+  const [trackingJobId, setTrackingJobId] = useState("");
+  const [updatingApplicationId, setUpdatingApplicationId] = useState("");
+  const [deletingApplicationId, setDeletingApplicationId] = useState("");
+
   const handleLogout = () => {
     localStorage.removeItem("careerai_token");
     localStorage.removeItem("careerai_user");
@@ -202,6 +211,47 @@ function CandidateDashboard() {
     fetchSavedJobs();
   }, [navigate]);
 
+  // Fetch tracked applications
+  useEffect(() => {
+    const fetchApplications = async () => {
+      const token =
+        localStorage.getItem("careerai_token") ||
+        sessionStorage.getItem("careerai_token");
+
+      if (!token) {
+        navigate("/login", { replace: true });
+        return;
+      }
+
+      setApplicationsLoading(true);
+      setApplicationsError("");
+
+      try {
+        const response = await fetch(`${API_URL}/applications`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = await response.json();
+
+        if (response.status === 401) {
+          handleLogout();
+          return;
+        }
+
+        if (!response.ok) {
+          throw new Error(data.message || "Unable to load applications.");
+        }
+
+        setApplications(data.applications || []);
+      } catch (err) {
+        setApplicationsError(err.message || "Unable to load applications.");
+      } finally {
+        setApplicationsLoading(false);
+      }
+    };
+
+    fetchApplications();
+  }, [navigate]);
+
   // Check whether a job is already saved
   const savedJobIds = new Set(
     savedJobs.map((savedJob) => String(savedJob.jobId))
@@ -340,6 +390,184 @@ function CandidateDashboard() {
       );
     } finally {
       setRemovingJobId("");
+    }
+  };
+
+  // IDs of jobs already being tracked
+  const trackedJobIds = new Set(
+    applications.map((application) => String(application.jobId))
+  );
+
+  // Add a job to application tracking
+  const handleTrackApplication = async (job) => {
+    const jobId = job.id || job.jobId;
+    if (!jobId) {
+      setApplicationsError("Unable to track this job because its ID is missing.");
+      return;
+    }
+
+    const jobIdString = String(jobId);
+    if (trackedJobIds.has(jobIdString)) {
+      setApplicationsMessage("This job is already in your applications.");
+      return;
+    }
+
+    const token =
+      localStorage.getItem("careerai_token") ||
+      sessionStorage.getItem("careerai_token");
+
+    if (!token) {
+      handleLogout();
+      return;
+    }
+
+    setTrackingJobId(jobIdString);
+    setApplicationsError("");
+    setApplicationsMessage("");
+
+    try {
+      const response = await fetch(`${API_URL}/applications`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          jobId: jobIdString,
+          company: job.company || "Company not specified",
+          title: job.title || "Untitled Job",
+          location: job.location || "",
+          jobUrl: job.jobUrl || job.url || job.absolute_url || "",
+          applicationUrl:
+            job.applicationUrl || job.jobUrl || job.url || job.absolute_url || "",
+          status: "Applied",
+          dateApplied: new Date().toISOString(),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (response.status === 401) {
+        handleLogout();
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to track this application.");
+      }
+
+      const newApplication = data.application;
+      if (newApplication) {
+        setApplications((previous) => [
+          newApplication,
+          ...previous.filter((item) => String(item.jobId) !== jobIdString),
+        ]);
+      } else {
+        // Refresh the list if the API response does not include the created record.
+        const refreshResponse = await fetch(`${API_URL}/applications`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const refreshData = await refreshResponse.json();
+        if (refreshResponse.ok) setApplications(refreshData.applications || []);
+      }
+
+      setApplicationsMessage("Job added to My Applications.");
+    } catch (err) {
+      setApplicationsError(err.message || "Unable to track this application.");
+    } finally {
+      setTrackingJobId("");
+    }
+  };
+
+  // Update an application's status or notes
+  const handleUpdateApplication = async (applicationId, updates) => {
+    const token =
+      localStorage.getItem("careerai_token") ||
+      sessionStorage.getItem("careerai_token");
+
+    if (!token) {
+      handleLogout();
+      return;
+    }
+
+    setUpdatingApplicationId(applicationId);
+    setApplicationsError("");
+    setApplicationsMessage("");
+
+    try {
+      const response = await fetch(`${API_URL}/applications/${applicationId}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(updates),
+      });
+      const data = await response.json();
+
+      if (response.status === 401) {
+        handleLogout();
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to update application.");
+      }
+
+      setApplications((previous) =>
+        previous.map((item) =>
+          item._id === applicationId
+            ? { ...item, ...(data.application || updates) }
+            : item
+        )
+      );
+      setApplicationsMessage("Application updated successfully.");
+    } catch (err) {
+      setApplicationsError(err.message || "Unable to update application.");
+    } finally {
+      setUpdatingApplicationId("");
+    }
+  };
+
+  // Delete an application from the tracking list
+  const handleDeleteApplication = async (applicationId) => {
+    const token =
+      localStorage.getItem("careerai_token") ||
+      sessionStorage.getItem("careerai_token");
+
+    if (!token) {
+      handleLogout();
+      return;
+    }
+
+    setDeletingApplicationId(applicationId);
+    setApplicationsError("");
+    setApplicationsMessage("");
+
+    try {
+      const response = await fetch(`${API_URL}/applications/${applicationId}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json();
+
+      if (response.status === 401) {
+        handleLogout();
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to delete application.");
+      }
+
+      setApplications((previous) =>
+        previous.filter((item) => item._id !== applicationId)
+      );
+      setApplicationsMessage("Application removed successfully.");
+    } catch (err) {
+      setApplicationsError(err.message || "Unable to delete application.");
+    } finally {
+      setDeletingApplicationId("");
     }
   };
 
@@ -568,8 +796,8 @@ function CandidateDashboard() {
 
           <article className="candidate-stat-card">
             <span>Applications</span>
-            <h2>--</h2>
-            <small>Your application activity</small>
+            <h2>{applications.length}</h2>
+            <small>Your tracked applications</small>
           </article>
 
           <article className="candidate-stat-card">
@@ -907,7 +1135,7 @@ function CandidateDashboard() {
           ) : (
             <>
               <div className="recommendation-list">
-                {recommendations.slice(0, 10).map((job, index) => {
+                {recommendations.map((job, index) => {
                   const jobLink =
                     job.applicationUrl ||
                     job.jobUrl ||
@@ -1054,6 +1282,37 @@ function CandidateDashboard() {
                               ? "Saving..."
                               : "Save Job"}
                         </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleTrackApplication(job)}
+                          disabled={
+                            !jobId ||
+                            trackedJobIds.has(jobIdString) ||
+                            trackingJobId === jobIdString
+                          }
+                          style={{
+                            padding: "10px 16px",
+                            border: "1px solid #0f766e",
+                            borderRadius: "6px",
+                            cursor:
+                              !jobId ||
+                              trackedJobIds.has(jobIdString) ||
+                              trackingJobId === jobIdString
+                                ? "not-allowed"
+                                : "pointer",
+                            background: trackedJobIds.has(jobIdString)
+                              ? "#e5e7eb"
+                              : "#0f766e",
+                            color: trackedJobIds.has(jobIdString) ? "#374151" : "#ffffff",
+                          }}
+                        >
+                          {trackedJobIds.has(jobIdString)
+                            ? "Tracking"
+                            : trackingJobId === jobIdString
+                              ? "Adding..."
+                              : "Track Application"}
+                        </button>
                       </div>
                     </article>
                   );
@@ -1148,6 +1407,35 @@ function CandidateDashboard() {
 
                         <button
                           type="button"
+                          onClick={() => handleTrackApplication(job)}
+                          disabled={
+                            trackedJobIds.has(String(job.jobId)) ||
+                            trackingJobId === String(job.jobId)
+                          }
+                          style={{
+                            padding: "10px 16px",
+                            border: "1px solid #0f766e",
+                            borderRadius: "6px",
+                            background: trackedJobIds.has(String(job.jobId))
+                              ? "#e5e7eb"
+                              : "#0f766e",
+                            color: trackedJobIds.has(String(job.jobId))
+                              ? "#374151"
+                              : "#ffffff",
+                            cursor: trackedJobIds.has(String(job.jobId))
+                              ? "not-allowed"
+                              : "pointer",
+                          }}
+                        >
+                          {trackedJobIds.has(String(job.jobId))
+                            ? "Tracking"
+                            : trackingJobId === String(job.jobId)
+                              ? "Adding..."
+                              : "Track Application"}
+                        </button>
+
+                        <button
+                          type="button"
                           onClick={() => handleRemoveSavedJob(job.jobId)}
                           disabled={isRemoving}
                           style={{
@@ -1170,16 +1458,169 @@ function CandidateDashboard() {
           </article>
 
           <article className="candidate-panel" id="applications">
-            <h3>My Applications</h3>
-            <p className="candidate-description">
-              Monitor the progress of your job applications.
-            </p>
-            <div className="candidate-empty-state">
-              <h4>Application tracking</h4>
-              <p>
-                Track applications and their statuses in one place.
-              </p>
+            <div className="candidate-panel-heading">
+              <div>
+                <h3>My Applications</h3>
+                <p>Monitor and update the progress of your job applications.</p>
+              </div>
+              <span>{applications.length} Tracked</span>
             </div>
+
+            {applicationsMessage && (
+              <p role="status" style={{ color: "green", marginBottom: "12px" }}>
+                {applicationsMessage}
+              </p>
+            )}
+            {applicationsError && (
+              <p role="alert" style={{ color: "red", marginBottom: "12px" }}>
+                {applicationsError}
+              </p>
+            )}
+
+            {applicationsLoading ? (
+              <div className="candidate-empty-state">
+                <p>Loading your applications...</p>
+              </div>
+            ) : applications.length === 0 ? (
+              <div className="candidate-empty-state">
+                <h4>No applications tracked yet</h4>
+                <p>
+                  Select Track Application on a recommended or saved job to add it here.
+                </p>
+              </div>
+            ) : (
+              <div className="saved-job-list">
+                {applications.map((application) => {
+                  const applicationLink =
+                    application.applicationUrl || application.jobUrl;
+                  const isUpdating =
+                    updatingApplicationId === application._id;
+                  const isDeleting =
+                    deletingApplicationId === application._id;
+
+                  return (
+                    <article
+                      className="saved-job-card"
+                      key={application._id}
+                      style={{
+                        padding: "16px",
+                        marginTop: "12px",
+                        border: "1px solid #e2e8f0",
+                        borderRadius: "8px",
+                      }}
+                    >
+                      <h4>{application.title}</h4>
+                      <p>{application.company}</p>
+                      <p>{application.location || "Location not specified"}</p>
+                      <p>
+                        Applied:{" "}
+                        {application.dateApplied
+                          ? new Date(application.dateApplied).toLocaleDateString()
+                          : "Date not available"}
+                      </p>
+
+                      <label style={{ display: "block", marginTop: "12px" }}>
+                        Application Status
+                        <select
+                          value={application.status || "Applied"}
+                          onChange={(e) =>
+                            handleUpdateApplication(application._id, {
+                              status: e.target.value,
+                            })
+                          }
+                          disabled={isUpdating}
+                          style={{
+                            display: "block",
+                            width: "100%",
+                            maxWidth: "260px",
+                            padding: "9px",
+                            marginTop: "6px",
+                          }}
+                        >
+                          <option value="Applied">Applied</option>
+                          <option value="Interview">Interview</option>
+                          <option value="Rejected">Rejected</option>
+                          <option value="Offer">Offer</option>
+                        </select>
+                      </label>
+
+                      <label style={{ display: "block", marginTop: "12px" }}>
+                        Notes
+                        <textarea
+                          value={application.notes || ""}
+                          onChange={(e) =>
+                            setApplications((previous) =>
+                              previous.map((item) =>
+                                item._id === application._id
+                                  ? { ...item, notes: e.target.value }
+                                  : item
+                              )
+                            )
+                          }
+                          rows={2}
+                          maxLength={2000}
+                          placeholder="Add interview details, follow-up reminders, or other notes"
+                          style={{
+                            display: "block",
+                            width: "100%",
+                            marginTop: "6px",
+                            padding: "9px",
+                            boxSizing: "border-box",
+                          }}
+                        />
+                      </label>
+
+                      <div
+                        style={{
+                          display: "flex",
+                          flexWrap: "wrap",
+                          gap: "10px",
+                          marginTop: "12px",
+                        }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleUpdateApplication(application._id, {
+                              notes: application.notes || "",
+                            })
+                          }
+                          disabled={isUpdating}
+                        >
+                          {isUpdating ? "Saving..." : "Save Notes"}
+                        </button>
+
+                        {applicationLink && (
+                          <a
+                            className="recommendation-link"
+                            href={applicationLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            View Job
+                          </a>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleDeleteApplication(application._id)
+                          }
+                          disabled={isDeleting}
+                          style={{
+                            border: "1px solid #dc2626",
+                            color: "#dc2626",
+                            background: "#ffffff",
+                          }}
+                        >
+                          {isDeleting ? "Removing..." : "Remove"}
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
           </article>
         </section>
 

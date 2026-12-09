@@ -1,9 +1,10 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "./AdminDashboard.css";
 
 const API_URL = "http://localhost:5000/api";
+const JOBS_PER_PAGE = 10;
 
 function getToken() {
   return (
@@ -80,6 +81,23 @@ function AdminDashboard() {
 
   const [updatingUserId, setUpdatingUserId] = useState("");
 
+  // Job management state
+  const [jobs, setJobs] = useState([]);
+  const [jobSources, setJobSources] = useState([]);
+  const [loadingJobs, setLoadingJobs] = useState(true);
+  const [loadingSources, setLoadingSources] = useState(true);
+  const [jobsError, setJobsError] = useState("");
+  const [sourcesError, setSourcesError] = useState("");
+  const [jobNotice, setJobNotice] = useState("");
+
+  const [jobSearchInput, setJobSearchInput] = useState("");
+  const [jobStatusFilter, setJobStatusFilter] = useState("ALL");
+  const [jobSourceFilter, setJobSourceFilter] = useState("ALL");
+  const [jobPage, setJobPage] = useState(1);
+
+  const [updatingJobId, setUpdatingJobId] = useState("");
+  const [updatingSourceKey, setUpdatingSourceKey] = useState("");
+
   const handleLogout = () => {
     localStorage.removeItem("careerai_token");
     localStorage.removeItem("careerai_user");
@@ -139,10 +157,42 @@ function AdminDashboard() {
     }
   }, []);
 
+  // Load all jobs, including disabled jobs, for administration.
+  const loadJobs = useCallback(async () => {
+    setLoadingJobs(true);
+    setJobsError("");
+
+    try {
+      const data = await adminRequest("/admin/jobs");
+      setJobs(data.jobs || []);
+    } catch (error) {
+      setJobsError(error.message);
+    } finally {
+      setLoadingJobs(false);
+    }
+  }, []);
+
+  // Load configured job sources.
+  const loadJobSources = useCallback(async () => {
+    setLoadingSources(true);
+    setSourcesError("");
+
+    try {
+      const data = await adminRequest("/admin/job-sources");
+      setJobSources(data.sources || []);
+    } catch (error) {
+      setSourcesError(error.message);
+    } finally {
+      setLoadingSources(false);
+    }
+  }, []);
+
   useEffect(() => {
     loadDashboard();
     loadUsers(1, "");
-  }, [loadDashboard, loadUsers]);
+    loadJobs();
+    loadJobSources();
+  }, [loadDashboard, loadUsers, loadJobs, loadJobSources]);
 
   const submitSearch = (event) => {
     event.preventDefault();
@@ -209,6 +259,161 @@ function AdminDashboard() {
     }
   };
 
+  // Filter jobs locally so searching does not repeatedly call the API.
+  const filteredJobs = useMemo(() => {
+    const searchTerm = jobSearchInput.trim().toLowerCase();
+
+    return jobs.filter((job) => {
+      const matchesSearch =
+        !searchTerm ||
+        [
+          job.title,
+          job.company,
+          job.location,
+          job.source,
+        ].some((value) =>
+          String(value || "").toLowerCase().includes(searchTerm)
+        );
+
+      const matchesStatus =
+        jobStatusFilter === "ALL" ||
+        (jobStatusFilter === "ENABLED" && job.isEnabled !== false) ||
+        (jobStatusFilter === "DISABLED" && job.isEnabled === false);
+
+      const matchesSource =
+        jobSourceFilter === "ALL" ||
+        job.source === jobSourceFilter;
+
+      return matchesSearch && matchesStatus && matchesSource;
+    });
+  }, [jobs, jobSearchInput, jobStatusFilter, jobSourceFilter]);
+
+  const totalJobPages = Math.max(
+    1,
+    Math.ceil(filteredJobs.length / JOBS_PER_PAGE)
+  );
+
+  const currentJobs = filteredJobs.slice(
+    (jobPage - 1) * JOBS_PER_PAGE,
+    jobPage * JOBS_PER_PAGE
+  );
+
+  const totalEnabledJobs = jobs.filter(
+    (job) => job.isEnabled !== false
+  ).length;
+
+  const totalDisabledJobs = jobs.length - totalEnabledJobs;
+
+  const totalEnabledSources = jobSources.filter(
+    (source) => source.enabled !== false
+  ).length;
+
+  const sourceOptions = [
+    ...new Set(jobs.map((job) => job.source).filter(Boolean)),
+  ];
+
+  useEffect(() => {
+    setJobPage(1);
+  }, [jobSearchInput, jobStatusFilter, jobSourceFilter]);
+
+  useEffect(() => {
+    if (jobPage > totalJobPages) {
+      setJobPage(totalJobPages);
+    }
+  }, [jobPage, totalJobPages]);
+
+  // Enable or disable one individual job.
+  const toggleJobStatus = async (job) => {
+    const nextStatus = job.isEnabled === false;
+
+    const confirmed = window.confirm(
+      `${nextStatus ? "Enable" : "Disable"} "${job.title}" at ${job.company}?`
+    );
+
+    if (!confirmed) return;
+
+    setUpdatingJobId(job.id);
+    setJobNotice("");
+    setJobsError("");
+
+    try {
+      const data = await adminRequest(
+        `/admin/jobs/${encodeURIComponent(job.id)}/status`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            enabled: nextStatus,
+          }),
+        }
+      );
+
+      setJobs((current) =>
+        current.map((item) =>
+          item.id === job.id
+            ? { ...item, isEnabled: nextStatus }
+            : item
+        )
+      );
+
+      setJobNotice(
+        data.message ||
+          `Job ${nextStatus ? "enabled" : "disabled"} successfully.`
+      );
+    } catch (error) {
+      setJobsError(error.message);
+    } finally {
+      setUpdatingJobId("");
+    }
+  };
+
+  // Enable or disable a configured job source.
+  const toggleSourceStatus = async (source) => {
+    const nextStatus = source.enabled === false;
+
+    const confirmed = window.confirm(
+      `${nextStatus ? "Enable" : "Disable"} the ${source.company} (${source.platform}) job source?`
+    );
+
+    if (!confirmed) return;
+
+    setUpdatingSourceKey(source.key);
+    setJobNotice("");
+    setSourcesError("");
+
+    try {
+      const data = await adminRequest(
+        "/admin/job-sources/status",
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            key: source.key,
+            enabled: nextStatus,
+          }),
+        }
+      );
+
+      setJobSources((current) =>
+        current.map((item) =>
+          item.key === source.key
+            ? { ...item, enabled: nextStatus }
+            : item
+        )
+      );
+
+      setJobNotice(
+        data.message ||
+          `Job source ${nextStatus ? "enabled" : "disabled"} successfully.`
+      );
+
+      // Reload the jobs so their effective enabled status is current.
+      await loadJobs();
+    } catch (error) {
+      setSourcesError(error.message);
+    } finally {
+      setUpdatingSourceKey("");
+    }
+  };
+
   const stats = dashboard?.stats;
   const applicationStatus = stats?.applicationStatus || {};
   const statusEntries = Object.entries(applicationStatus);
@@ -256,6 +461,8 @@ function AdminDashboard() {
               onClick={() => {
                 loadDashboard();
                 loadUsers(pagination.page, search);
+                loadJobs();
+                loadJobSources();
               }}
             >
               Refresh Data
@@ -549,21 +756,289 @@ function AdminDashboard() {
           </div>
         </section>
 
+        {/* JOB MANAGEMENT */}
+        <section className="admin-panel admin-job-management" id="jobs">
+          <div className="admin-panel-heading">
+            <div>
+              <h2>Job Management</h2>
+              <p>
+                View, search, filter, and control jobs collected from configured sources.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              className="admin-refresh-button"
+              onClick={() => {
+                loadJobs();
+                loadJobSources();
+              }}
+              disabled={loadingJobs || loadingSources}
+            >
+              {loadingJobs || loadingSources ? "Refreshing…" : "Refresh Jobs"}
+            </button>
+          </div>
+
+          <div className="admin-job-stats">
+            <article className="admin-job-stat">
+              <span>Total Jobs</span>
+              <strong>{loadingJobs ? "…" : jobs.length}</strong>
+            </article>
+
+            <article className="admin-job-stat">
+              <span>Enabled Jobs</span>
+              <strong>{loadingJobs ? "…" : totalEnabledJobs}</strong>
+            </article>
+
+            <article className="admin-job-stat">
+              <span>Disabled Jobs</span>
+              <strong>{loadingJobs ? "…" : totalDisabledJobs}</strong>
+            </article>
+
+            <article className="admin-job-stat">
+              <span>Active Sources</span>
+              <strong>
+                {loadingSources ? "…" : `${totalEnabledSources}/${jobSources.length}`}
+              </strong>
+            </article>
+          </div>
+
+          {jobNotice && (
+            <div className="admin-alert admin-alert-success" role="status">
+              {jobNotice}
+            </div>
+          )}
+
+          {jobsError && (
+            <div className="admin-alert admin-alert-error" role="alert">
+              {jobsError}
+              <button type="button" onClick={loadJobs}>
+                Retry
+              </button>
+            </div>
+          )}
+
+          <div className="admin-job-sources">
+            <div className="admin-job-section-heading">
+              <div>
+                <h3>Configured Job Sources</h3>
+                <p>
+                  Control which external job boards are included in CareerAI.
+                </p>
+              </div>
+            </div>
+
+            {sourcesError && (
+              <div className="admin-alert admin-alert-error" role="alert">
+                {sourcesError}
+                <button type="button" onClick={loadJobSources}>
+                  Retry
+                </button>
+              </div>
+            )}
+
+            {loadingSources ? (
+              <p className="admin-muted">Loading configured sources…</p>
+            ) : jobSources.length === 0 ? (
+              <p className="admin-muted">No configured job sources found.</p>
+            ) : (
+              <div className="admin-source-list">
+                {jobSources.map((source) => (
+                  <div className="admin-source-card" key={source.key}>
+                    <div className="admin-source-info">
+                      <strong>{source.company}</strong>
+                      <span>{source.platform}</span>
+                      <span
+                        className={`admin-status ${
+                          source.enabled !== false ? "is-active" : "is-inactive"
+                        }`}
+                      >
+                        {source.enabled !== false ? "Enabled" : "Disabled"}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      className={`admin-status-button ${
+                        source.enabled !== false ? "deactivate" : "activate"
+                      }`}
+                      disabled={updatingSourceKey === source.key}
+                      onClick={() => toggleSourceStatus(source)}
+                    >
+                      {updatingSourceKey === source.key
+                        ? "Updating…"
+                        : source.enabled !== false
+                          ? "Disable Source"
+                          : "Enable Source"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="admin-job-list-section">
+            <div className="admin-job-section-heading">
+              <div>
+                <h3>Available Jobs</h3>
+                <p>
+                  {filteredJobs.length} matching job
+                  {filteredJobs.length === 1 ? "" : "s"} found.
+                </p>
+              </div>
+            </div>
+
+            <div className="admin-job-filters">
+              <input
+                type="search"
+                value={jobSearchInput}
+                onChange={(event) => setJobSearchInput(event.target.value)}
+                placeholder="Search title, company, location..."
+                aria-label="Search jobs"
+              />
+
+              <select
+                value={jobSourceFilter}
+                onChange={(event) => setJobSourceFilter(event.target.value)}
+                aria-label="Filter jobs by source"
+              >
+                <option value="ALL">All Sources</option>
+                {sourceOptions.map((source) => (
+                  <option value={source} key={source}>
+                    {source}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={jobStatusFilter}
+                onChange={(event) => setJobStatusFilter(event.target.value)}
+                aria-label="Filter jobs by status"
+              >
+                <option value="ALL">All Statuses</option>
+                <option value="ENABLED">Enabled</option>
+                <option value="DISABLED">Disabled</option>
+              </select>
+            </div>
+
+            <div className="admin-table-wrap">
+              <table className="admin-users-table admin-jobs-table">
+                <thead>
+                  <tr>
+                    <th>Job</th>
+                    <th>Company</th>
+                    <th>Location</th>
+                    <th>Source</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {loadingJobs ? (
+                    <tr>
+                      <td colSpan="6" className="admin-table-message">
+                        Loading jobs from configured sources…
+                      </td>
+                    </tr>
+                  ) : currentJobs.length === 0 ? (
+                    <tr>
+                      <td colSpan="6" className="admin-table-message">
+                        No jobs match your search or filters.
+                      </td>
+                    </tr>
+                  ) : (
+                    currentJobs.map((job) => (
+                      <tr key={job.id}>
+                        <td>
+                          <div className="admin-job-title-cell">
+                            <strong>{job.title || "Untitled job"}</strong>
+                            {job.jobUrl && (
+                              <a
+                                href={job.jobUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                View listing
+                              </a>
+                            )}
+                          </div>
+                        </td>
+
+                        <td>{job.company || "—"}</td>
+                        <td>{job.location || "Not specified"}</td>
+                        <td>
+                          <span className="admin-role-badge admin-role-candidate">
+                            {job.source || "Other"}
+                          </span>
+                        </td>
+
+                        <td>
+                          <span
+                            className={`admin-status ${
+                              job.isEnabled !== false
+                                ? "is-active"
+                                : "is-inactive"
+                            }`}
+                          >
+                            {job.isEnabled !== false ? "Enabled" : "Disabled"}
+                          </span>
+                        </td>
+
+                        <td>
+                          <button
+                            type="button"
+                            className={`admin-status-button ${
+                              job.isEnabled !== false
+                                ? "deactivate"
+                                : "activate"
+                            }`}
+                            disabled={updatingJobId === job.id}
+                            onClick={() => toggleJobStatus(job)}
+                          >
+                            {updatingJobId === job.id
+                              ? "Updating…"
+                              : job.isEnabled !== false
+                                ? "Disable"
+                                : "Enable"}
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="admin-pagination">
+              <span>
+                Page {jobPage} of {totalJobPages}
+              </span>
+
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setJobPage((page) => Math.max(1, page - 1))}
+                  disabled={loadingJobs || jobPage <= 1}
+                >
+                  Previous
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setJobPage((page) => Math.min(totalJobPages, page + 1))
+                  }
+                  disabled={loadingJobs || jobPage >= totalJobPages}
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section className="admin-content-grid">
-          <article className="admin-panel" id="jobs">
-            <h2>Job Management</h2>
-
-            <p className="admin-panel-description">
-              Job-source and listing management is not exposed by
-              the current admin API. This section will be connected
-              when admin job-management endpoints are added.
-            </p>
-
-            <span className="admin-feature-label">
-              Backend endpoint not available yet
-            </span>
-          </article>
-
           <article className="admin-panel" id="analytics">
             <h2>Application Analytics</h2>
 
