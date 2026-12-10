@@ -315,10 +315,15 @@ export function matchJobToCandidate(job, candidateProfile = {}) {
     };
   }
 
+
   let experienceScore = null;
-  if (candidateYears !== null && requiredYears !== null) {
-    experienceScore = candidateYears >= requiredYears ? 100 : 0;
-  }
+
+if (candidateYears !== null && requiredYears !== null) {
+  experienceScore =
+    requiredYears === 0
+      ? 100
+      : Math.round(Math.min(candidateYears / requiredYears, 1) * 100);
+}
 
   const seniorityScores = {
     intern: { intern: 100, entry: 90, mid: 30, senior: 0 },
@@ -326,20 +331,51 @@ export function matchJobToCandidate(job, candidateProfile = {}) {
     mid: { intern: 40, entry: 60, mid: 100, senior: 50 },
     senior: { intern: 20, entry: 40, mid: 70, senior: 100 }
   };
+
   const seniorityScore =
     jobSeniority !== "unknown" && candidateSeniority !== "unknown"
       ? seniorityScores[candidateSeniority]?.[jobSeniority] ?? null
       : null;
 
+  // Only score factors for which candidate/job information is available.
   const factors = [
-    { name: "Required skills", score: skillResult.score, weight: 70 },
-    { name: interestScore === null ? "Career interest (not set)" : "Career interest", score: interestScore ?? 50, weight: 10 },
-    { name: experienceScore === null ? "Experience (not specified)" : "Experience", score: experienceScore ?? 50, weight: 10 },
-    { name: seniorityScore === null ? "Seniority (not specified)" : "Seniority", score: seniorityScore ?? 50, weight: 10 }
+    { name: "Required skills", score: skillResult.score, weight: 70 }
   ];
 
+  if (interestScore !== null) {
+    factors.push({
+      name: "Career interest",
+      score: interestScore,
+      weight: 10
+    });
+  }
+
+  if (experienceScore !== null) {
+    factors.push({
+      name: "Experience",
+      score: experienceScore,
+      weight: 10
+    });
+  }
+
+  if (seniorityScore !== null) {
+    factors.push({
+      name: "Seniority",
+      score: seniorityScore,
+      weight: 10
+    });
+  }
+
+  const availableWeight = factors.reduce(
+    (sum, factor) => sum + factor.weight,
+    0
+  );
+
   let matchPercentage = Math.round(
-    factors.reduce((sum, factor) => sum + factor.score * factor.weight, 0) / 100
+    factors.reduce(
+      (sum, factor) => sum + factor.score * factor.weight,
+      0
+    ) / availableWeight
   );
 
   // A role with no overlapping required skills must never appear as a strong match.
@@ -347,15 +383,15 @@ export function matchJobToCandidate(job, candidateProfile = {}) {
     matchPercentage = Math.min(matchPercentage, 20);
   }
 
+  // Keep the existing protection against unsuitable seniority levels.
   if (candidateSeniority === "intern" || candidateSeniority === "entry") {
-    if (jobSeniority === "senior") matchPercentage = Math.min(matchPercentage, 25);
-    else if (jobSeniority === "mid") matchPercentage = Math.min(matchPercentage, 50);
+    if (jobSeniority === "senior") {
+      matchPercentage = Math.min(matchPercentage, 25);
+    } else if (jobSeniority === "mid") {
+      matchPercentage = Math.min(matchPercentage, 50);
+    }
   }
 
-  if (candidateYears !== null && requiredYears !== null && candidateYears < requiredYears) {
-    const experienceCap = requiredYears >= 5 ? 15 : requiredYears >= 2 ? 35 : 50;
-    matchPercentage = Math.min(matchPercentage, experienceCap);
-  }
 
   let matchMessage =
     "Estimated match based primarily on overlapping technical requirements, then career interest, experience and seniority.";
