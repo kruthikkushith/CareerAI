@@ -1,4 +1,4 @@
-
+﻿
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "./CandidateDashboard.css";
@@ -95,18 +95,26 @@ function CandidateDashboard() {
           throw new Error(data.message || "Unable to load profile.");
         }
 
-        const user = data.user;
+const user = data.user;
+const savedResumeSkills = user.profile?.resumeSkills || [];
+const savedProfileSkills = user.profile?.skills || [];
 
-        setProfile({
-          name: user.name || "",
-          email: user.email || "",
-          phone: user.profile?.phone || "",
-          location: user.profile?.location || "",
-          skills: user.profile?.skills?.join(", ") || "",
-          education: user.profile?.education || "",
-          experience: user.profile?.experience || "",
-          careerInterests: user.profile?.careerInterests || [],
-        });
+setProfile({
+  name: user.name || "",
+  email: user.email || "",
+  phone: user.profile?.phone || "",
+  location: user.profile?.location || "",
+  skills: savedProfileSkills.join(", "),
+  education: user.profile?.education || "",
+  experience: user.profile?.experience || "",
+  careerInterests: user.profile?.careerInterests || [],
+});
+
+// Restore detected resume skills after refresh or login.
+setDetectedSkills(savedResumeSkills);
+
+// Recalculate resume vs profile skill analysis.
+setSkillAnalysis(user.skillAnalysis || null);
       } catch (err) {
         setError(err.message || "Unable to connect to the server.");
       } finally {

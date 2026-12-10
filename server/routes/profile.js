@@ -1,6 +1,7 @@
 
 import express from "express";
 import { protect } from "../middleware/authMiddleware.js";
+import { compareSkills } from "../utils/resumeAnalyzer.js";
 
 const router = express.Router();
 
@@ -8,6 +9,14 @@ const router = express.Router();
 router.get("/", protect, (req, res) => {
   try {
     const user = req.user;
+
+    const resumeSkills = user.profile?.resumeSkills || [];
+    const profileSkills = user.profile?.skills || [];
+
+    const skillAnalysis =
+      resumeSkills.length > 0
+        ? compareSkills(resumeSkills, profileSkills)
+        : null;
 
     return res.status(200).json({
       success: true,
@@ -18,6 +27,7 @@ router.get("/", protect, (req, res) => {
         email: user.email,
         role: user.role,
         profile: user.profile,
+        skillAnalysis,
       },
     });
   } catch (error) {
@@ -45,7 +55,6 @@ router.put("/", protect, async (req, res) => {
 
     const user = req.user;
 
-    // Update name
     if (name !== undefined) {
       if (
         typeof name !== "string" ||
@@ -61,7 +70,6 @@ router.put("/", protect, async (req, res) => {
       user.name = name.trim();
     }
 
-    // Update phone
     if (phone !== undefined) {
       if (typeof phone !== "string") {
         return res.status(400).json({
@@ -73,7 +81,6 @@ router.put("/", protect, async (req, res) => {
       user.profile.phone = phone.trim();
     }
 
-    // Update location
     if (location !== undefined) {
       if (typeof location !== "string") {
         return res.status(400).json({
@@ -85,7 +92,6 @@ router.put("/", protect, async (req, res) => {
       user.profile.location = location.trim();
     }
 
-    // Update technical skills
     if (skills !== undefined) {
       if (
         !Array.isArray(skills) ||
@@ -102,7 +108,6 @@ router.put("/", protect, async (req, res) => {
         .filter((skill) => skill.length > 0);
     }
 
-    // Update education
     if (education !== undefined) {
       if (typeof education !== "string") {
         return res.status(400).json({
@@ -114,7 +119,6 @@ router.put("/", protect, async (req, res) => {
       user.profile.education = education.trim();
     }
 
-    // Update experience
     if (experience !== undefined) {
       if (typeof experience !== "string") {
         return res.status(400).json({
@@ -126,7 +130,6 @@ router.put("/", protect, async (req, res) => {
       user.profile.experience = experience.trim();
     }
 
-    // Update career interests
     if (careerInterests !== undefined) {
       if (
         !Array.isArray(careerInterests) ||
@@ -143,7 +146,6 @@ router.put("/", protect, async (req, res) => {
         .filter((interest) => interest.length > 0);
     }
 
-    // Save profile to MongoDB
     await user.save();
 
     return res.status(200).json({
