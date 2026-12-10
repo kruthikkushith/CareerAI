@@ -14,7 +14,7 @@ import Register from "./components/auth/Register.jsx";
 import AdminDashboard from "./components/admin/AdminDashboard.jsx";
 import CandidateDashboard from "./components/candidate/CandidateDashboard.jsx";
 
-const API_URL = "http://localhost:5000/api";
+import { API_URL } from "./config/api.js";
 
 function Home() {
   const [jobs, setJobs] = useState([]);

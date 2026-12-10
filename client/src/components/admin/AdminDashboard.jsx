@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "./AdminDashboard.css";
 
-const API_URL = "http://localhost:5000/api";
+import { API_URL } from "../../config/api.js";
 const JOBS_PER_PAGE = 10;
 
 function getToken() {

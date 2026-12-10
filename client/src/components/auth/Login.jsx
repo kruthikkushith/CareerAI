@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import "./Auth.css";
 
-const API_URL = "http://localhost:5000/api";
+import { API_URL } from "../../config/api.js";
 
 function Login() {
   const [showPassword, setShowPassword] = useState(false);
